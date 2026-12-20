@@ -8,8 +8,8 @@
   <style>
     :root {
       --bg: #050811;
-      --panel: rgba(13, 20, 38, 0.84);
-      --panel-2: rgba(25, 38, 66, 0.72);
+      --panel: rgba(13, 20, 38, 0.88);
+      --panel-2: rgba(25, 38, 66, 0.75);
       --border: rgba(148, 163, 184, 0.18);
       --accent: #38bdf8;
       --accent-2: #a855f7;
@@ -69,11 +69,21 @@
     .pill {
       display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px;
       border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border);
-      font-size: 0.8rem; color: var(--muted);
+      font-size: 0.8rem; color: var(--muted); font-weight: 600;
     }
+    .pill.net-online { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+    .pill.net-offline { border-color: rgba(245, 158, 11, 0.55); color: #fcd34d; background: rgba(245, 158, 11, 0.12); }
     .dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; }
     .dot.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
-    .dot.warn { background: var(--warn); }
+    .dot.warn { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+
+    .offline-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 12px 16px; border-radius: 16px;
+      background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a; font-size: 0.86rem;
+    }
+    .offline-banner.active { display: flex; }
 
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
@@ -93,12 +103,13 @@
     }
     .pin { font-size: 2.1rem; font-weight: 900; letter-spacing: 0.34em; color: var(--accent); text-align: center; margin: 8px 0; }
 
-    .input, .select {
+    .input, .select, .textarea {
       width: 100%; padding: 11px 12px; border-radius: 12px;
       border: 1px solid var(--border); background: #020617; color: var(--text); font-size: 0.92rem;
     }
+    .textarea { min-height: 84px; resize: vertical; font-family: inherit; }
     .pin-input { text-align: center; letter-spacing: 0.36em; font-size: 1.25rem; font-weight: 800; }
-    .input:focus, .select:focus { outline: none; border-color: var(--accent); }
+    .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--accent); }
 
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -163,6 +174,9 @@
       max-height: 110px; overflow: auto; display: grid; gap: 4px;
     }
 
+    .offline-list { list-style: none; display: grid; gap: 7px; margin-top: 10px; font-size: 0.85rem; color: var(--muted); }
+    .offline-list li { padding: 8px 10px; border-radius: 10px; background: rgba(2, 6, 23, 0.7); border: 1px solid var(--border); }
+
     #blackout {
       position: fixed; inset: 0; background: #000; z-index: 9999; display: none;
       flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px;
@@ -184,7 +198,7 @@
         <div class="logo">A</div>
         <div>
           <h1>AirSync TV</h1>
-          <small>SD Media Sync • Remote Browser • Background Keep-Alive</small>
+          <small>SD Media Sync • Remote Browser • Offline Ready</small>
         </div>
       </div>
 
@@ -195,10 +209,21 @@
       </div>
 
       <div class="status-group">
+        <div class="pill net-online" id="netPill">
+          <span class="dot ok" id="netDot"></span>
+          <span id="netText">অনলাইন</span>
+        </div>
         <div class="pill"><span class="dot" id="pairDot"></span><span id="pairText">অপেক্ষমাণ</span></div>
         <div class="pill"><span class="dot" id="wsDot"></span><span id="wsText">Local Bus</span></div>
       </div>
     </header>
+
+    <div class="offline-banner" id="offlineBanner">
+      <div>
+        <strong>অফলাইন মোড সক্রিয়:</strong> ইন্টারনেট বা MB না থাকলেও আপনি অ্যাপের ভেতরে আছেন। লোকাল মিডিয়া, PIN/QR, রিমোট কন্ট্রোল ও অফলাইন নোট সবই কাজ করবে।
+      </div>
+      <button class="btn" onclick="openOfflinePanel()">অফলাইন অপশন দেখুন</button>
+    </div>
 
     <!-- TV মোড -->
     <section id="view-tv" class="view active">
@@ -223,6 +248,20 @@
           </div>
 
           <div class="media-list" id="tvPlaylist"></div>
+
+          <div class="card" style="margin-top:14px;padding:14px" id="offlineCardTv">
+            <h4>অফলাইনে যা যা করতে পারবেন</h4>
+            <ul class="offline-list">
+              <li>✅ ডিভাইস/SD কার্ডের গান, ছবি ও ভিডিও চালানো</li>
+              <li>✅ স্লাইডশো ও ফুলস্ক্রিন মোড ব্যবহার</li>
+              <li>✅ ৪-ডিজিট PIN ও Local Bus পেয়ারিং</li>
+              <li>✅ অফলাইন নোট ও সেভ করা তালিকা দেখা/লিখা</li>
+            </ul>
+            <div class="row">
+              <textarea id="offlineNoteTv" class="textarea" placeholder="অফলাইনে ব্যবহারের জন্য নোট লিখুন..."></textarea>
+              <button class="btn btn-primary" style="width:100%" onclick="saveOfflineNote('tv')">নোট সেভ করুন (Offline)</button>
+            </div>
+          </div>
         </div>
 
         <div class="card">
@@ -258,7 +297,6 @@
             <button class="btn btn-danger" onclick="unpair()">বিচ্ছিন্ন</button>
           </div>
 
-          <!-- ক্যামেরা QR স্ক্যানার ও ছবি থেকে স্ক্যান -->
           <div class="scanner-box" id="scannerBox">
             <video id="scannerVideo" playsinline muted autoplay></video>
             <div class="scan-frame"></div>
@@ -271,7 +309,7 @@
           </div>
 
           <div class="slider-box">
-            <div class="slider-head"><span>ঐচ্ছিক WebSocket সিগন্যালিং URL (আলাদা নেটওয়ার্ক)</span></div>
+            <div class="slider-head"><span>ঐচ্ছিক WebSocket সিগন্যালিং URL (অনলাইন হলে)</span></div>
             <div class="row" style="margin-top:4px">
               <input id="wsUrlInput" class="input" placeholder="wss://your-relay.example/ws" style="flex:1" />
               <button class="btn" onclick="connectWS()">সংযোগ</button>
@@ -292,6 +330,15 @@
 
           <div class="row" style="margin-top:14px">
             <button class="btn" style="flex:1" onclick="toggleBlackout(true)">🌙 OLED স্ক্রিন-অফ (Wake Lock)</button>
+          </div>
+
+          <div class="card" style="margin-top:14px;padding:14px" id="offlineCardMobile">
+            <h4>অফলাইন নোট ও কাজ</h4>
+            <textarea id="offlineNoteMobile" class="textarea" style="margin-top:8px" placeholder="অফলাইনে ব্যবহারের জন্য নোট লিখুন..."></textarea>
+            <div class="row">
+              <button class="btn btn-primary" style="flex:1" onclick="saveOfflineNote('mobile')">সেভ করুন</button>
+              <button class="btn" onclick="clearOfflineNote()">মুছুন</button>
+            </div>
           </div>
         </div>
 
@@ -327,7 +374,7 @@
 
   <script>
     const PIN_LENGTH = 4;
-    const bus = new BroadcastChannel('airsync_tv_bus');
+    const bus = ('BroadcastChannel' in window) ? new BroadcastChannel('airsync_tv_bus') : null;
     let ws = null;
     let mode = 'tv';
     let pin = normalize4Pin(localStorage.getItem('airsync_tv_pin') || '');
@@ -365,6 +412,102 @@
       while (box.children.length > 25) box.lastChild.remove();
     };
 
+    /* অনলাইন / অফলাইন স্ট্যাটাস সিঙ্ক */
+    function updateNetworkUI() {
+      const isOnline = navigator.onLine !== false;
+      const pill = document.getElementById('netPill');
+      const dot = document.getElementById('netDot');
+      const text = document.getElementById('netText');
+      const banner = document.getElementById('offlineBanner');
+
+      pill.classList.toggle('net-online', isOnline);
+      pill.classList.toggle('net-offline', !isOnline);
+      dot.classList.toggle('ok', isOnline);
+      dot.classList.toggle('warn', !isOnline);
+      text.textContent = isOnline ? 'অনলাইন' : 'অফলাইন';
+      banner.classList.toggle('active', !isOnline);
+
+      if (!isOnline && ws && ws.readyState === WebSocket.OPEN) {
+        try { ws.close(); } catch {}
+      }
+      logTv(isOnline ? 'নেটওয়ার্ক: অনলাইন' : 'নেটওয়ার্ক: অফলাইন (লোকাল মোড সক্রিয়)');
+    }
+
+    window.addEventListener('online', () => { updateNetworkUI(); toast('ইন্টারনেট সংযোগ ফিরে এসেছে — অনলাইন'); });
+    window.addEventListener('offline', () => { updateNetworkUI(); toast('ইন্টারনেট নেই — অফলাইন মোডে চলবে'); });
+    document.addEventListener('visibilitychange', () => {
+      updateNetworkUI();
+      if (document.visibilityState === 'visible' && document.getElementById('blackout').classList.contains('active')) {
+        requestWakeLock();
+      }
+    });
+
+    function openOfflinePanel() {
+      const target = mode === 'tv'
+        ? document.getElementById('offlineCardTv')
+        : document.getElementById('offlineCardMobile');
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function saveOfflineNote(source) {
+      const el = document.getElementById(source === 'tv' ? 'offlineNoteTv' : 'offlineNoteMobile');
+      const val = (el?.value || '').trim();
+      localStorage.setItem('airsync_offline_note', val);
+      syncOfflineNotesUI();
+      toast('অফলাইন নোট সংরক্ষিত হয়েছে');
+    }
+
+    function clearOfflineNote() {
+      localStorage.removeItem('airsync_offline_note');
+      syncOfflineNotesUI();
+      toast('অফলাইন নোট মুছে ফেলা হয়েছে');
+    }
+
+    function syncOfflineNotesUI() {
+      const saved = localStorage.getItem('airsync_offline_note') || '';
+      const tvEl = document.getElementById('offlineNoteTv');
+      const mobEl = document.getElementById('offlineNoteMobile');
+      if (tvEl) tvEl.value = saved;
+      if (mobEl) mobEl.value = saved;
+    }
+
+    /* Inline Service Worker (HTTP/HTTPS/localhost-এ অফলাইন ক্যাশিং) */
+    function registerInlineSW() {
+      if (!('serviceWorker' in navigator)) return;
+      if (!['https:', 'http:'].includes(location.protocol)) return;
+      const swCode = `
+        const CACHE = 'airsync-offline-v1';
+        self.addEventListener('install', (e) => {
+          e.waitUntil(caches.open(CACHE).then((c) => c.addAll([self.registration.scope]).catch(() => {})));
+          self.skipWaiting();
+        });
+        self.addEventListener('activate', (e) => {
+          e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
+          self.clients.claim();
+        });
+        self.addEventListener('fetch', (e) => {
+          if (e.request.method !== 'GET') return;
+          e.respondWith(
+            caches.match(e.request).then((cached) => {
+              const net = fetch(e.request).then((res) => {
+                if (res && res.ok) {
+                  const copy = res.clone();
+                  caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+                }
+                return res;
+              }).catch(() => cached);
+              return cached || net || new Response('Offline', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+            })
+          );
+        });
+      `;
+      try {
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      } catch {}
+    }
+
     const setPairStatus = (ok, text) => {
       document.getElementById('pairDot').classList.toggle('ok', ok);
       document.getElementById('pairText').textContent = text;
@@ -380,17 +523,18 @@
 
     function sendPacket(packet) {
       packet.room = pin || normalize4Pin(document.getElementById('pinInput').value);
-      bus.postMessage(packet);
+      try { bus?.postMessage(packet); } catch {}
       if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify(packet));
+        try { ws.send(JSON.stringify(packet)); } catch {}
       }
     }
 
     function connectWS() {
+      if (navigator.onLine === false) return toast('এখন অফলাইন — WebSocket পরে অনলাইন হলে যুক্ত হবে');
       const url = document.getElementById('wsUrlInput').value.trim();
       if (!url) return toast('WebSocket URL দিন');
       localStorage.setItem('airsync_tv_ws', url);
-      if (ws) ws.close();
+      if (ws) try { ws.close(); } catch {}
       setWsStatus('warn', 'সংযোগ হচ্ছে...');
       ws = new WebSocket(url);
       ws.onopen = () => { setWsStatus('ok', 'WS Live'); toast('WebSocket যুক্ত হয়েছে'); };
@@ -404,7 +548,7 @@
     function setMode(next) {
       mode = next === 'mobile' ? 'mobile' : 'tv';
       localStorage.setItem('airsync_tv_mode', mode);
-      location.hash = mode;
+      try { location.hash = mode; } catch {}
       document.getElementById('modeSwitch').dataset.mode = mode;
       document.getElementById('tabTv').classList.toggle('active', mode === 'tv');
       document.getElementById('tabMobile').classList.toggle('active', mode === 'mobile');
@@ -449,7 +593,7 @@
 
     function extractPinFromScan(rawText) {
       const str = String(rawText || '').trim();
-      const match = str.match(/pin=(\d{4})/i) || str.match(/(\d{4})/);
+      const match = str.match(/pin=(\d{4})/i) || str.match(/ (\d{4}) /);
       return match ? match[1] : '';
     }
 
@@ -466,10 +610,7 @@
 
     async function toggleScanner() {
       const box = document.getElementById('scannerBox');
-      if (box.classList.contains('active')) {
-        stopScanner();
-        return;
-      }
+      if (box.classList.contains('active')) { stopScanner(); return; }
       box.classList.add('active');
       const statusEl = document.getElementById('scanStatus');
 
@@ -693,12 +834,6 @@
       }
     }
 
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && document.getElementById('blackout').classList.contains('active')) {
-        requestWakeLock();
-      }
-    });
-
     function handlePacket(data) {
       if (!data || !data.type) return;
       if (mode === 'tv') {
@@ -730,7 +865,7 @@
       }
     }
 
-    bus.onmessage = (ev) => handlePacket(ev.data);
+    if (bus) bus.onmessage = (ev) => handlePacket(ev.data);
 
     document.addEventListener('keydown', (e) => {
       if (mode !== 'tv') return;
@@ -740,6 +875,9 @@
     });
 
     /* Init */
+    registerInlineSW();
+    updateNetworkUI();
+    syncOfflineNotesUI();
     const savedWs = localStorage.getItem('airsync_tv_ws');
     if (savedWs) document.getElementById('wsUrlInput').value = savedWs;
     const hashParts = location.hash.replace('#', '').split('?');
