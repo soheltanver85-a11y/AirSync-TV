@@ -46,6 +46,7 @@ body{font-family:system-ui,"Noto Sans Bengali",sans-serif;background:var(--bg);c
     <span class="pill" id="st">অপেক্ষমাণ</span>
   </div>
 
+  <div class="card" id="logb" style="font-size:.75rem;color:#94a3b8;max-height:140px;overflow:auto;line-height:1.5"><b>🔍 লগ:</b></div>
   <div class="view on" id="vTv">
     <div class="grid" style="grid-template-columns:300px 1fr">
       <div class="card">
@@ -95,7 +96,17 @@ var CFG={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:s
 var PFX='airsynctv7-', mode='tv', peer=null, conn=null, call=null, pin='', lib=[], sel=-1, ft='all', slT=null;
 function $(i){return document.getElementById(i);}
 function toast(m){var e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none';},2500);}
-function status(t,ok){var e=$('st');e.textContent=t;e.className=ok?'pill ok':'pill';}
+function L(m){var b=$('logb');if(!b)return;var d=document.createElement('div');d.textContent=new Date().toTimeString().slice(0,8)+' '+m;b.appendChild(d);b.scrollTop=b.scrollHeight;}
+window.onerror=function(m){L('JS ERROR: '+m);};
+function dbg(pr,n){
+  L(n+': PeerJS='+(typeof Peer)+', সার্ভারে যুক্ত হচ্ছে...');
+  var t=setTimeout(function(){L('❌ '+n+': ১০ সেকেন্ডেও সিগন্যালিং সার্ভারে যুক্ত হয়নি (ইন্টারনেট বা PeerJS সার্ভার সমস্যা)');},10000);
+  pr.on('open',function(id){clearTimeout(t);L('✔ '+n+' সার্ভারে যুক্ত, id='+id);});
+  pr.on('error',function(e){L('❌ '+n+' error: '+e.type+' '+(e.message||''));});
+  pr.on('disconnected',function(){L(n+' সার্ভার থেকে বিচ্ছিন্ন');});
+  pr.on('close',function(){L(n+' peer closed');});
+}
+function status(t,ok){L(t);var e=$('st');e.textContent=t;e.className=ok?'pill ok':'pill';}
 function rnd(){return String(Math.floor(1000+Math.random()*9000));}
 function cleanup(){try{if(call)call.close();}catch(e){} try{if(conn)conn.close();}catch(e){} try{if(peer)peer.destroy();}catch(e){} call=conn=peer=null;}
 
@@ -117,7 +128,7 @@ function startTv(){
 function openTvPeer(){
   cleanup(); $('tvPin').textContent=pin; drawQr(); status('সার্ভারে যুক্ত হচ্ছে...',false);
   try{localStorage.setItem('as7pin',pin);}catch(e){}
-  peer=new Peer(PFX+pin,CFG);peer.on('disconnected',function(){try{peer.reconnect();}catch(e){}});
+  peer=new Peer(PFX+pin,CFG);dbg(peer,'টিভি');peer.on('disconnected',function(){try{peer.reconnect();}catch(e){}});
   peer.on('open',function(){status('অপেক্ষমাণ — PIN '+pin,false);});
   peer.on('error',function(err){
     if(err.type==='unavailable-id'){pin=rnd();openTvPeer();}
@@ -125,7 +136,7 @@ function openTvPeer(){
   });
   peer.on('connection',function(c){
     if(conn)try{conn.close();}catch(e){}
-    conn=c;
+    conn=c;L('টিভি: মোবাইলের সংযোগ রিকোয়েস্ট এসেছে');
     c.on('open',function(){status('✅ মোবাইল যুক্ত',true);toast('মোবাইল কানেক্টেড');});
     c.on('data',tvData);
     c.on('close',function(){status('মোবাইল বিচ্ছিন্ন',false);});
@@ -164,12 +175,12 @@ function pair(p0){
 }
 function connectTv(){
   clearTimeout(rt); cleanup(); status('কানেক্টিং...',false);
-  var me=peer=new Peer(CFG);
+  var me=peer=new Peer(CFG);dbg(me,'মোবাইল');
   var to=setTimeout(function(){if(peer===me&&(!conn||!conn.open)){status('কানেকশন হয়নি — আবার চেষ্টা...',false);retry();}},15000);
   me.on('error',function(e){if(peer!==me)return;clearTimeout(to);status(e.type==='peer-unavailable'?'টিভি অনলাইনে নেই / PIN ভুল — আবার চেষ্টা...':'সমস্যা: '+e.type,false);retry();});
   me.on('disconnected',function(){try{me.reconnect();}catch(x){}});
   me.on('open',function(){
-    var c=conn=me.connect(PFX+lastPin,{reliable:true});
+    var c=conn=me.connect(PFX+lastPin,{reliable:true});L('টিভিতে সংযোগের চেষ্টা: '+PFX+lastPin);c.on('error',function(e){L('conn error: '+e);});[4000,9000,14000].forEach(function(ms){setTimeout(function(){try{L('ICE অবস্থা: '+c.peerConnection.iceConnectionState+' / open='+c.open);}catch(x){L('peerConnection তৈরি হয়নি');}},ms);});
     c.on('open',function(){clearTimeout(to);status('✅ টিভির সাথে যুক্ত',true);$('ctl').style.display='flex';toast('কানেক্টেড');if(sel>=0)play(sel);});
     c.on('close',function(){if(peer!==me)return;status('বিচ্ছিন্ন — পুনরায় যুক্ত হচ্ছে...',false);retry();});
   });
