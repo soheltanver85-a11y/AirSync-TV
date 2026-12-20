@@ -91,13 +91,13 @@
       width: 176px; height: 176px; margin: 12px auto; background: #fff;
       border-radius: 16px; padding: 10px; display: grid; place-items: center;
     }
-    .pin { font-size: 1.9rem; font-weight: 900; letter-spacing: 0.24em; color: var(--accent); text-align: center; margin: 8px 0; }
+    .pin { font-size: 2.1rem; font-weight: 900; letter-spacing: 0.34em; color: var(--accent); text-align: center; margin: 8px 0; }
 
     .input, .select {
       width: 100%; padding: 11px 12px; border-radius: 12px;
       border: 1px solid var(--border); background: #020617; color: var(--text); font-size: 0.92rem;
     }
-    .pin-input { text-align: center; letter-spacing: 0.24em; font-size: 1.08rem; font-weight: 700; }
+    .pin-input { text-align: center; letter-spacing: 0.36em; font-size: 1.25rem; font-weight: 800; }
     .input:focus, .select:focus { outline: none; border-color: var(--accent); }
 
     .btn {
@@ -112,6 +112,21 @@
     .btn-danger { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
     .controls-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+
+    /* Scanner Box */
+    .scanner-box {
+      margin-top: 12px; border-radius: 14px; overflow: hidden;
+      background: #020617; border: 1px dashed var(--border);
+      position: relative; min-height: 210px; display: none;
+      flex-direction: column; align-items: center; justify-content: center; padding: 10px;
+    }
+    .scanner-box.active { display: flex; }
+    .scanner-box video { width: 100%; max-height: 240px; border-radius: 10px; object-fit: cover; background: #000; }
+    .scan-frame {
+      position: absolute; width: 150px; height: 150px; border: 2px solid var(--accent);
+      border-radius: 16px; box-shadow: 0 0 0 999px rgba(2, 6, 23, 0.42); pointer-events: none;
+    }
+    .scan-status { margin-top: 8px; font-size: 0.78rem; color: var(--muted); text-align: center; }
 
     .stage {
       min-height: 390px; border-radius: 16px; background: #020617; border: 1px dashed var(--border);
@@ -191,8 +206,8 @@
         <div class="card">
           <h3>পেয়ারিং ও রিমোট ব্রাউজার</h3>
           <div class="qr-box"><canvas id="qrCanvas" width="156" height="156"></canvas></div>
-          <div class="pin" id="tvPin">------</div>
-          <button class="btn" style="width:100%" onclick="genPin()">🔄 নতুন PIN তৈরি করুন</button>
+          <div class="pin" id="tvPin">----</div>
+          <button class="btn" style="width:100%" onclick="genPin()">🔄 নতুন ৪-ডিজিট PIN তৈরি করুন</button>
 
           <div class="row">
             <button class="btn" style="flex:1" onclick="remoteNav('prev')">▲ আগেরটি</button>
@@ -235,11 +250,24 @@
     <section id="view-mobile" class="view">
       <div class="grid-mobile">
         <div class="card">
-          <h3>কানেকশন ও ব্যাকগ্রাউন্ড</h3>
-          <input id="pinInput" class="input pin-input" maxlength="6" placeholder="000000" style="margin-top:10px" />
+          <h3>কানেকশন ও স্ক্যানার (৪-ডিজিট PIN)</h3>
+          <input id="pinInput" class="input pin-input" type="tel" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="0000" style="margin-top:10px" oninput="sanitizePinInput(this)" />
           <div class="row">
             <button class="btn btn-primary" style="flex:1" onclick="pair()">কানেক্ট করুন</button>
+            <button class="btn" onclick="toggleScanner()">📷 স্ক্যানার</button>
             <button class="btn btn-danger" onclick="unpair()">বিচ্ছিন্ন</button>
+          </div>
+
+          <!-- ক্যামেরা QR স্ক্যানার ও ছবি থেকে স্ক্যান -->
+          <div class="scanner-box" id="scannerBox">
+            <video id="scannerVideo" playsinline muted autoplay></video>
+            <div class="scan-frame"></div>
+            <div class="row" style="width:100%;justify-content:center;z-index:2">
+              <button class="btn" onclick="document.getElementById('qrFileInput').click()">🖼️ QR ছবি থেকে স্ক্যান</button>
+              <button class="btn btn-danger" onclick="stopScanner()">বন্ধ করুন</button>
+            </div>
+            <input id="qrFileInput" type="file" accept="image/*" style="display:none" onchange="scanQrFromImage(event)" />
+            <div class="scan-status" id="scanStatus">টিভির QR কোডের দিকে ক্যামেরা ধরুন অথবা ৪-ডিজিট PIN লিখুন।</div>
           </div>
 
           <div class="slider-box">
@@ -298,10 +326,11 @@
   <div id="toast"></div>
 
   <script>
+    const PIN_LENGTH = 4;
     const bus = new BroadcastChannel('airsync_tv_bus');
     let ws = null;
     let mode = 'tv';
-    let pin = localStorage.getItem('airsync_tv_pin') || '';
+    let pin = normalize4Pin(localStorage.getItem('airsync_tv_pin') || '');
     let filterType = 'all';
     let library = [];
     let selectedIdx = 0;
@@ -309,6 +338,17 @@
     let heartbeat = null;
     let slideTimer = null;
     let slideOn = false;
+    let scanStream = null;
+    let scanLoopId = null;
+
+    function normalize4Pin(val) {
+      const digits = String(val || '').replace(/\D/g, '').slice(0, PIN_LENGTH);
+      return digits.length === PIN_LENGTH ? digits : '';
+    }
+
+    function sanitizePinInput(el) {
+      el.value = el.value.replace(/\D/g, '').slice(0, PIN_LENGTH);
+    }
 
     const toast = (msg) => {
       const el = document.getElementById('toast');
@@ -339,7 +379,7 @@
     };
 
     function sendPacket(packet) {
-      packet.room = pin || document.getElementById('pinInput').value.trim();
+      packet.room = pin || normalize4Pin(document.getElementById('pinInput').value);
       bus.postMessage(packet);
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify(packet));
@@ -370,15 +410,18 @@
       document.getElementById('tabMobile').classList.toggle('active', mode === 'mobile');
       document.getElementById('view-tv').classList.toggle('active', mode === 'tv');
       document.getElementById('view-mobile').classList.toggle('active', mode === 'mobile');
+      if (mode !== 'mobile') stopScanner();
       if (mode === 'tv' && !pin) genPin();
     }
 
     function genPin() {
-      pin = String(Math.floor(100000 + Math.random() * 900000));
+      pin = String(Math.floor(1000 + Math.random() * 9000));
       localStorage.setItem('airsync_tv_pin', pin);
       document.getElementById('tvPin').textContent = pin;
-      renderQR(`${location.origin}${location.pathname}#mobile?pin=${pin}`);
-      logTv(`নতুন PIN তৈরি হয়েছে: ${pin}`);
+      const qrPayload = `${location.origin}${location.pathname}#mobile?pin=${pin}`;
+      renderQR(qrPayload);
+      sendPacket({ type: 'PIN_SYNC', pin, qrPayload });
+      logTv(`নতুন ৪-ডিজিট PIN তৈরি হয়েছে: ${pin}`);
     }
 
     function renderQR(payload) {
@@ -404,9 +447,105 @@
       }
     }
 
+    function extractPinFromScan(rawText) {
+      const str = String(rawText || '').trim();
+      const match = str.match(/pin=(\d{4})/i) || str.match(/(\d{4})/);
+      return match ? match[1] : '';
+    }
+
+    function applyScannedPin(scannedPin, sourceLabel = 'স্ক্যানার') {
+      const validPin = normalize4Pin(scannedPin);
+      if (!validPin) return false;
+      const input = document.getElementById('pinInput');
+      input.value = validPin;
+      stopScanner();
+      toast(`${sourceLabel} থেকে ৪-ডিজিট PIN (${validPin}) পাওয়া গেছে`);
+      pair();
+      return true;
+    }
+
+    async function toggleScanner() {
+      const box = document.getElementById('scannerBox');
+      if (box.classList.contains('active')) {
+        stopScanner();
+        return;
+      }
+      box.classList.add('active');
+      const statusEl = document.getElementById('scanStatus');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = 'এই ব্রাউজারে ক্যামেরা API নেই। "QR ছবি থেকে স্ক্যান" বা ৪-ডিজিট PIN ব্যবহার করুন।';
+        return;
+      }
+
+      try {
+        scanStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        const video = document.getElementById('scannerVideo');
+        video.srcObject = scanStream;
+        await video.play().catch(() => {});
+
+        if ('BarcodeDetector' in window) {
+          const detector = new BarcodeDetector({ formats: ['qr_code'] });
+          statusEl.textContent = 'QR কোড স্ক্যান হচ্ছে...';
+          const tick = async () => {
+            if (!scanStream || video.readyState < 2) {
+              scanLoopId = requestAnimationFrame(tick);
+              return;
+            }
+            try {
+              const codes = await detector.detect(video);
+              if (codes.length) {
+                const found = extractPinFromScan(codes[0].rawValue);
+                if (applyScannedPin(found, 'ক্যামেরা')) return;
+              }
+            } catch {}
+            scanLoopId = requestAnimationFrame(tick);
+          };
+          scanLoopId = requestAnimationFrame(tick);
+        } else {
+          statusEl.textContent = 'এই WebView-এ লাইভ BarcodeDetector নেই। "QR ছবি থেকে স্ক্যান" চাপুন বা ৪-ডিজিট PIN দিন।';
+        }
+      } catch {
+        statusEl.textContent = 'ক্যামেরা পারমিশন পাওয়া যায়নি। "QR ছবি থেকে স্ক্যান" বা ৪-ডিজিট PIN ব্যবহার করুন।';
+      }
+    }
+
+    function stopScanner() {
+      if (scanLoopId) { cancelAnimationFrame(scanLoopId); scanLoopId = null; }
+      if (scanStream) {
+        scanStream.getTracks().forEach(t => t.stop());
+        scanStream = null;
+      }
+      const video = document.getElementById('scannerVideo');
+      if (video) video.srcObject = null;
+      document.getElementById('scannerBox')?.classList.remove('active');
+    }
+
+    async function scanQrFromImage(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const statusEl = document.getElementById('scanStatus');
+      try {
+        const bitmap = await createImageBitmap(file);
+        if ('BarcodeDetector' in window) {
+          const detector = new BarcodeDetector({ formats: ['qr_code'] });
+          const codes = await detector.detect(bitmap);
+          if (codes.length && applyScannedPin(extractPinFromScan(codes[0].rawValue), 'ছবি স্ক্যান')) return;
+        }
+        statusEl.textContent = 'ছবি থেকে QR পড়া যায়নি; অনুগ্রহ করে ৪-ডিজিট PIN লিখুন।';
+      } catch {
+        statusEl.textContent = 'ছবি প্রসেস করা যায়নি।';
+      } finally {
+        e.target.value = '';
+      }
+    }
+
     function pair() {
-      const p = document.getElementById('pinInput').value.trim();
-      if (p.length !== 6) return toast('৬-সংখ্যার PIN দিন');
+      const p = normalize4Pin(document.getElementById('pinInput').value);
+      if (!p) return toast('সঠিক ৪-সংখ্যার PIN দিন');
       sendPacket({ type: 'PAIR', pin: p });
       toast('কানেক্ট রিকোয়েস্ট পাঠানো হয়েছে');
     }
@@ -563,7 +702,7 @@
     function handlePacket(data) {
       if (!data || !data.type) return;
       if (mode === 'tv') {
-        if (data.type === 'PAIR' && data.pin === pin) {
+        if (data.type === 'PAIR' && normalize4Pin(data.pin) === pin) {
           setPairStatus(true, 'মোবাইল কানেক্টেড');
           sendPacket({ type: 'PAIR_OK' });
           logTv('মোবাইল সফলভাবে পেয়ার হয়েছে');
@@ -605,10 +744,11 @@
     if (savedWs) document.getElementById('wsUrlInput').value = savedWs;
     const hashParts = location.hash.replace('#', '').split('?');
     const initMode = hashParts[0] || localStorage.getItem('airsync_tv_mode') || 'tv';
-    const qPin = new URLSearchParams(hashParts[1] || '').get('pin');
+    const qPin = normalize4Pin(new URLSearchParams(hashParts[1] || '').get('pin'));
     if (qPin) document.getElementById('pinInput').value = qPin;
     setMode(initMode);
-    if (pin) {
+    if (!pin) genPin();
+    else {
       document.getElementById('tvPin').textContent = pin;
       renderQR(`${location.origin}${location.pathname}#mobile?pin=${pin}`);
     }
