@@ -4,7 +4,6 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>AirSync TV v7</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <style>
@@ -67,7 +66,7 @@ body{font-family:system-ui,"Noto Sans Bengali",sans-serif;background:var(--bg);c
         <h3>টিভির সাথে কানেক্ট</h3>
         <input id="pinIn" class="in" type="tel" inputmode="numeric" maxlength="4" placeholder="টিভির ৪-সংখ্যার PIN" style="margin-top:10px;text-align:center;font-size:1.4rem;letter-spacing:.3em" />
         <div class="row"><button class="btn pri" style="flex:1" onclick="pair()">কানেক্ট করুন</button><button class="btn" onclick="scan()">📷 QR স্ক্যান</button><button class="btn" onclick="unpair()">বিচ্ছিন্ন</button></div>
-        <div id="scBox" style="display:none;margin-top:10px"><video id="scV" playsinline muted style="width:100%;max-height:240px;border-radius:10px;background:#000;object-fit:cover"></video><canvas id="scC" style="display:none"></canvas><button class="btn" style="margin-top:6px" onclick="stopScan()">স্ক্যান বন্ধ</button></div>
+        <div id="scBox" style="display:none;margin-top:10px"><video id="scV" playsinline muted style="width:100%;max-height:240px;border-radius:10px;background:#000;object-fit:cover"></video><canvas id="scC" style="display:none"></canvas><div id="scSt" style="margin-top:6px;font-size:.8rem;color:#94a3b8">ক্যামেরা চালু হচ্ছে...</div><input id="ph" type="file" accept="image/*" capture="environment" style="display:none" onchange="photoScan(event)"><div class="row"><button class="btn" onclick="document.getElementById('ph').click()">📸 ছবি তুলে স্ক্যান</button><button class="btn" onclick="stopScan()">স্ক্যান বন্ধ</button></div></div>
         <div class="row" id="ctl" style="display:none">
           <button class="btn" onclick="nav(-1)">⏮</button><button class="btn" onclick="tp()">⏯</button><button class="btn" onclick="nav(1)">⏭</button>
           <button class="btn" onclick="send({type:'MUTE'})">🔇 টিভি মিউট</button><button class="btn" onclick="slide()">🖼️ স্লাইডশো: <span id="sl">Off</span></button>
@@ -108,6 +107,16 @@ function dbg(pr,n){
 }
 function status(t,ok){L(t);var e=$('st');e.textContent=t;e.className=ok?'pill ok':'pill';}
 function rnd(){return String(Math.floor(1000+Math.random()*9000));}
+var PEER_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js','https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.3.2/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.4.7/dist/peerjs.min.js'];
+function loadPeer(cb,i){
+  i=i||0;
+  if(typeof Peer!=='undefined'){cb(true);return;}
+  if(i>=PEER_URLS.length){L('❌ কোনো PeerJS সোর্সই চলেনি (পুরনো ব্রাউজার/ইন্টারনেট)');cb(false);return;}
+  var sc=document.createElement('script');sc.src=PEER_URLS[i];
+  sc.onload=function(){L('PeerJS ফাইল নামল ('+(i+1)+'): Peer='+typeof Peer);loadPeer(cb,i+1);};
+  sc.onerror=function(){L('PeerJS নামেনি ('+(i+1)+')');loadPeer(cb,i+1);};
+  document.head.appendChild(sc);
+}
 function cleanup(){try{if(call)call.close();}catch(e){} try{if(conn)conn.close();}catch(e){} try{if(peer)peer.destroy();}catch(e){} call=conn=peer=null;}
 
 function setMode(m){
@@ -121,7 +130,11 @@ function setMode(m){
 
 /* ---------- TV ---------- */
 function startTv(){
-  if(typeof Peer==='undefined'){status('ইন্টারনেট/PeerJS লোড হয়নি',false);$('tvPin').textContent='----';return;}
+  try{pin=localStorage.getItem('as7pin')||rnd();}catch(e){pin=rnd();}
+  $('tvPin').textContent=pin; drawQr(); status('PeerJS লোড হচ্ছে...',false);
+  loadPeer(function(ok){if(ok&&mode==='tv')startTv2();else if(!ok)status('PeerJS লোড হয়নি',false);});
+}
+function startTv2(){
   try{pin=localStorage.getItem('as7pin')||rnd();}catch(e){pin=rnd();}
   openTvPeer();
 }
@@ -132,7 +145,7 @@ function openTvPeer(){
   peer.on('open',function(){status('অপেক্ষমাণ — PIN '+pin,false);});
   peer.on('error',function(err){
     if(err.type==='unavailable-id'){pin=rnd();openTvPeer();}
-    else status('সমস্যা: '+err.type,false);
+    else{status('সমস্যা: '+err.type+' — ৫ সেকেন্ড পর আবার চেষ্টা',false);var me2=peer;setTimeout(function(){if(peer===me2&&mode==='tv')openTvPeer();},5000);}
   });
   peer.on('connection',function(c){
     if(conn)try{conn.close();}catch(e){}
@@ -170,7 +183,7 @@ var lastPin='',manual=false,rt=null,ka=null,scS=null,scRaf=0;
 function pair(p0){
   var p=(typeof p0==='string')?p0:$('pinIn').value.replace(/\D/g,'');
   if(p.length!==4){toast('৪-সংখ্যার PIN দিন');return;}
-  if(typeof Peer==='undefined'){toast('ইন্টারনেট নেই');return;}
+  if(typeof Peer==='undefined'){loadPeer(function(ok){if(ok)pair(p);else toast('PeerJS লোড হয়নি');});return;}
   $('pinIn').value=p; lastPin=p; manual=false; keepAlive(); connectTv();
 }
 function connectTv(){
@@ -189,23 +202,59 @@ function retry(){if(manual||!lastPin)return;clearTimeout(rt);rt=setTimeout(funct
 function unpair(){manual=true;lastPin='';clearTimeout(rt);cleanup();status('বিচ্ছিন্ন',false);$('ctl').style.display='none';}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&lastPin&&!manual&&(!conn||!conn.open))connectTv();});
 
-function drawQr(){var q=$('qr');q.innerHTML='';if(typeof QRCode!=='undefined')new QRCode(q,{text:'AIRSYNC:'+pin,width:150,height:150});}
+function drawQr(){var q=$('qr');q.innerHTML='';if(typeof QRCode!=='undefined')new QRCode(q,{text:'AIRSYNC:'+pin,width:220,height:220,correctLevel:QRCode.CorrectLevel.L});}
+var scTried=0;
 function scan(){
   $('scBox').style.display='block';
+  if(typeof jsQR==='undefined'&&!window.BarcodeDetector&&!scTried){
+    scTried=1;var u=['https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js','https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.js'],k=0;
+    (function nx(){if(typeof jsQR!=='undefined'||k>=u.length){L('jsQR='+typeof jsQR);scan2();return;}var e=document.createElement('script');e.src=u[k++];e.onload=e.onerror=nx;document.head.appendChild(e);})();
+    return;
+  }
+  scan2();
+}
+function scan2(){
   navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(function(st){
     scS=st;var v=$('scV');v.srcObject=st;v.play();tick();
   }).catch(function(){toast('ক্যামেরা পারমিশন নেই, PIN লিখুন');stopScan();});
 }
+var bd=null,scN=0,scLast=0,scBusy=false;
+function gotQr(t){
+  if(t&&String(t).indexOf('AIRSYNC:')===0){var p=String(t).slice(8);L('QR পাওয়া গেছে: '+p);stopScan();pair(p);return true;}
+  if(t)L('অন্য QR পাওয়া গেছে (AirSync নয়)');
+  return false;
+}
 function tick(){
   if(!scS)return;
-  var v=$('scV'),c=$('scC');
-  if(v.readyState===4&&typeof jsQR!=='undefined'){
-    c.width=v.videoWidth;c.height=v.videoHeight;
-    var x=c.getContext('2d');x.drawImage(v,0,0);
-    var r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);
-    if(r&&r.data.indexOf('AIRSYNC:')===0){var p=r.data.slice(8);stopScan();pair(p);return;}
+  var v=$('scV'),c=$('scC'),now=Date.now();
+  if(v.videoWidth>0&&now-scLast>200&&!scBusy){
+    scLast=now;scN++;
+    $('scSt').textContent='স্ক্যান হচ্ছে... ('+scN+')';
+    if(scN%10===1)L('স্ক্যান #'+scN+' jsQR='+typeof jsQR+' BD='+typeof window.BarcodeDetector+' ভিডিও='+v.videoWidth+'x'+v.videoHeight+' rs='+v.readyState);
+    var w=Math.min(v.videoWidth,720),h=Math.round(v.videoHeight*w/v.videoWidth);
+    c.width=w;c.height=h;
+    var x=c.getContext('2d');x.drawImage(v,0,0,w,h);
+    try{
+      if(typeof jsQR!=='undefined'){var r=jsQR(x.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'attemptBoth'});if(r&&gotQr(r.data))return;}
+    }catch(e){L('jsQR error '+e.message);}
+    if(window.BarcodeDetector){
+      if(!bd){try{bd=new BarcodeDetector({formats:['qr_code']});}catch(e){bd=null;}}
+      if(bd){scBusy=true;bd.detect(v).then(function(a){scBusy=false;if(scS&&a.length)gotQr(a[0].rawValue);}).catch(function(){scBusy=false;});}
+    }
   }
   scRaf=requestAnimationFrame(tick);
+}
+function photoScan(e){
+  var f=e.target.files[0];if(!f)return;
+  var img=new Image();
+  img.onload=function(){
+    var c=$('scC'),w=Math.min(img.width,1200),h=Math.round(img.height*w/img.width);c.width=w;c.height=h;
+    var x=c.getContext('2d');x.drawImage(img,0,0,w,h);
+    var r=null;try{if(typeof jsQR!=='undefined')r=jsQR(x.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'attemptBoth'});}catch(er){L('jsQR error '+er.message);}
+    if(!(r&&gotQr(r.data)))toast('ছবিতে QR পাওয়া যায়নি, আবার তুলুন (পুরো QR ফ্রেমে রেখে)');
+    e.target.value='';
+  };
+  img.src=URL.createObjectURL(f);
 }
 function stopScan(){if(scS){scS.getTracks().forEach(function(t){t.stop();});scS=null;}cancelAnimationFrame(scRaf);$('scBox').style.display='none';}
 
@@ -269,6 +318,7 @@ function slide(){
 }
 
 var m0='tv';try{m0=localStorage.getItem('as7mode')||'tv';}catch(e){}
+L('বুট: Peer='+typeof Peer+', QRCode='+typeof QRCode+', jsQR='+typeof jsQR+', WebRTC='+typeof window.RTCPeerConnection+', '+navigator.userAgent.slice(0,90));
 setMode(m0);
 </script>
 </body>
