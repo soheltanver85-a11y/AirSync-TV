@@ -99,7 +99,7 @@ function L(m){var b=$('logb');if(!b)return;var d=document.createElement('div');d
 window.onerror=function(m){L('JS ERROR: '+m);};
 function dbg(pr,n){
   L(n+': PeerJS='+(typeof Peer)+', সার্ভারে যুক্ত হচ্ছে...');
-  var t=setTimeout(function(){L('❌ '+n+': ১০ সেকেন্ডেও সিগন্যালিং সার্ভারে যুক্ত হয়নি (ইন্টারনেট বা PeerJS সার্ভার সমস্যা)');},10000);
+  var t=setTimeout(function(){if(pr.open||pr.destroyed)return;L('❌ '+n+': ১০ সেকেন্ডেও সিগন্যালিং সার্ভারে যুক্ত হয়নি (ইন্টারনেট বা PeerJS সার্ভার সমস্যা)');},10000);
   pr.on('open',function(id){clearTimeout(t);L('✔ '+n+' সার্ভারে যুক্ত, id='+id);});
   pr.on('error',function(e){L('❌ '+n+' error: '+e.type+' '+(e.message||''));});
   pr.on('disconnected',function(){L(n+' সার্ভার থেকে বিচ্ছিন্ন');});
@@ -107,7 +107,7 @@ function dbg(pr,n){
 }
 function status(t,ok){L(t);var e=$('st');e.textContent=t;e.className=ok?'pill ok':'pill';}
 function rnd(){return String(Math.floor(1000+Math.random()*9000));}
-var PEER_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js','https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.3.2/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.4.7/dist/peerjs.min.js'];
+var PEER_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.3.2/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js','https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
 function loadPeer(cb,i){
   i=i||0;
   if(typeof Peer!=='undefined'){cb(true);return;}
@@ -116,6 +116,14 @@ function loadPeer(cb,i){
   sc.onload=function(){L('PeerJS ফাইল নামল ('+(i+1)+'): Peer='+typeof Peer);loadPeer(cb,i+1);};
   sc.onerror=function(){L('PeerJS নামেনি ('+(i+1)+')');loadPeer(cb,i+1);};
   document.head.appendChild(sc);
+}
+function rtcTest(){
+  var R=window.RTCPeerConnection||window.webkitRTCPeerConnection||window.mozRTCPeerConnection;
+  if(!R){L('❌ এই ব্রাউজারে WebRTC নেই — এই পদ্ধতি এখানে চলবে না');return false;}
+  window.RTCPeerConnection=R;
+  function t(cfg){var pc=new R(cfg);pc.createDataChannel('t');pc.close();}
+  try{t(CFG.config);L('✔ WebRTC ঠিক আছে (TURN সহ)');return true;}catch(e){L('WebRTC TURN-সহ ব্যর্থ: '+e.message);}
+  try{var c2={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};t(c2);CFG.config=c2;L('✔ WebRTC ঠিক আছে (শুধু STUN)');return true;}catch(e2){L('❌ WebRTC তৈরি হয়নি: '+e2.message);return false;}
 }
 function cleanup(){try{if(call)call.close();}catch(e){} try{if(conn)conn.close();}catch(e){} try{if(peer)peer.destroy();}catch(e){} call=conn=peer=null;}
 
@@ -138,14 +146,23 @@ function startTv2(){
   try{pin=localStorage.getItem('as7pin')||rnd();}catch(e){pin=rnd();}
   openTvPeer();
 }
+var tvTries=0;
 function openTvPeer(){
   cleanup(); $('tvPin').textContent=pin; drawQr(); status('সার্ভারে যুক্ত হচ্ছে...',false);
   try{localStorage.setItem('as7pin',pin);}catch(e){}
   peer=new Peer(PFX+pin,CFG);dbg(peer,'টিভি');peer.on('disconnected',function(){try{peer.reconnect();}catch(e){}});
-  peer.on('open',function(){status('অপেক্ষমাণ — PIN '+pin,false);});
+  var meTv=peer;
+  peer.on('open',function(){tvTries=0;status('অপেক্ষমাণ — PIN '+pin,false);});
   peer.on('error',function(err){
-    if(err.type==='unavailable-id'){pin=rnd();openTvPeer();}
-    else{status('সমস্যা: '+err.type+' — ৫ সেকেন্ড পর আবার চেষ্টা',false);var me2=peer;setTimeout(function(){if(peer===me2&&mode==='tv')openTvPeer();},5000);}
+    if(peer!==meTv)return;
+    if(err.type==='unavailable-id'){
+      if(tvTries<5){tvTries++;L('PIN এখনো সার্ভারে আটকে আছে, একই PIN-এ আবার চেষ্টা ('+tvTries+')');setTimeout(function(){if(mode==='tv'&&peer===meTv)openTvPeer();},4000);}
+      else{pin=rnd();tvTries=0;openTvPeer();}
+    }else if(err.type==='network'||err.type==='server-error'||err.type==='socket-error'||err.type==='socket-closed'){
+      status('সার্ভার সমস্যা ('+err.type+') — আবার চেষ্টা',false);setTimeout(function(){if(mode==='tv'&&peer===meTv)openTvPeer();},5000);
+    }else{
+      status('অপেক্ষমাণ — PIN '+pin+' (এরর: '+err.type+')',false);
+    }
   });
   peer.on('connection',function(c){
     if(conn)try{conn.close();}catch(e){}
@@ -319,6 +336,7 @@ function slide(){
 
 var m0='tv';try{m0=localStorage.getItem('as7mode')||'tv';}catch(e){}
 L('বুট: Peer='+typeof Peer+', QRCode='+typeof QRCode+', jsQR='+typeof jsQR+', WebRTC='+typeof window.RTCPeerConnection+', '+navigator.userAgent.slice(0,90));
+rtcTest();
 setMode(m0);
 </script>
 </body>
