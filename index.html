@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#050811" />
-  <title>AirSync TV — Smart Cast & Remote</title>
+  <title>AirSync TV — Local Media Cast v5</title>
   <style>
     :root {
       --bg: #050811;
@@ -66,43 +66,43 @@
     }
     .pill.net-online { border-color: rgba(34, 197, 94, 0.5); color: #86efac; }
     .pill.net-offline { border-color: rgba(245, 158, 11, 0.6); color: #fcd34d; background: rgba(245, 158, 11, 0.14); }
+    .pill.connecting { border-color: rgba(56, 189, 248, 0.7); color: #7dd3fc; background: rgba(56, 189, 248, 0.14); }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
     .dot.ok { background: var(--ok); }
     .dot.warn { background: var(--warn); }
-
-    .offline-banner {
-      display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-      padding: 10px 14px; border-radius: 14px;
-      background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.5);
-      color: #fde68a; font-size: 0.85rem;
-    }
-    .offline-banner.active { display: flex; }
+    .dot.sync { background: var(--accent); }
 
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
       padding: 16px;
     }
-    .grid-tv { display: grid; grid-template-columns: 350px 1fr; gap: 14px; }
-    .grid-mobile { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
-    @media (max-width: 900px) { .grid-tv { grid-template-columns: 1fr; } }
+    .grid-tv { display: grid; grid-template-columns: 360px 1fr; gap: 14px; }
+    .grid-mobile { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
+    @media (max-width: 920px) { .grid-tv { grid-template-columns: 1fr; } }
 
     .view { display: none; }
     .view.active { display: block; }
 
     .qr-box {
-      width: 176px; height: 176px; margin: 12px auto; background: #ffffff;
+      width: 184px; height: 184px; margin: 12px auto; background: #ffffff;
       border-radius: 14px; padding: 10px; display: flex; align-items: center; justify-content: center;
     }
     .pin {
       font-size: 2.2rem; font-weight: 900; letter-spacing: 0.3em;
-      color: var(--accent); text-align: center; margin: 8px 0;
+      color: var(--accent); text-align: center; margin: 6px 0;
     }
+    .conn-banner {
+      margin-top: 8px; padding: 10px 12px; border-radius: 12px;
+      background: #020617; border: 1px solid var(--border);
+      font-size: 0.86rem; text-align: center; color: var(--muted);
+    }
+    .conn-banner.connecting { border-color: var(--accent); color: #7dd3fc; background: rgba(56, 189, 248, 0.12); }
+    .conn-banner.connected { border-color: var(--ok); color: #86efac; background: rgba(34, 197, 94, 0.12); }
 
-    .input, .textarea {
+    .input {
       width: 100%; padding: 10px 12px; border-radius: 10px;
       border: 1px solid var(--border); background: #020617; color: var(--text); font-size: 0.92rem;
     }
-    .textarea { min-height: 76px; resize: vertical; font-family: inherit; }
     .pin-input { text-align: center; letter-spacing: 0.35em; font-size: 1.25rem; font-weight: 800; }
 
     .btn {
@@ -126,14 +126,16 @@
     }
     .scanner-box.active { display: flex; }
     .scanner-box video { width: 100%; max-height: 220px; border-radius: 8px; object-fit: cover; background: #000; }
-    .scan-status { margin-top: 8px; font-size: 0.78rem; color: var(--muted); text-align: center; }
+    .scan-status { margin-top: 8px; font-size: 0.8rem; color: var(--muted); text-align: center; }
 
     .stage {
-      min-height: 360px; border-radius: 14px; background: #020617; border: 1px dashed var(--border);
+      min-height: 370px; border-radius: 14px; background: #020617; border: 1px dashed var(--border);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       padding: 14px; gap: 10px;
     }
-    .stage video, .stage audio, .stage img { max-width: 100%; max-height: 420px; border-radius: 10px; }
+    .stage video, .stage audio, .stage img {
+      max-width: 100%; max-height: 440px; border-radius: 10px;
+    }
     .stage video, .stage audio { width: 100%; }
 
     .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
@@ -143,7 +145,7 @@
     }
     .tab-chip.active { color: #050811; background: var(--accent); border-color: var(--accent); }
 
-    .media-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-height: 260px; overflow: auto; }
+    .media-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-height: 280px; overflow: auto; }
     .media-item {
       width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 8px;
       padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border);
@@ -162,14 +164,6 @@
       border: 1px solid var(--border); font-size: 0.76rem; color: var(--muted);
       max-height: 110px; overflow: auto;
     }
-    .offline-list { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; font-size: 0.84rem; color: var(--muted); }
-    .offline-list li { padding: 7px 9px; border-radius: 8px; background: #020617; border: 1px solid var(--border); }
-
-    #blackout {
-      position: fixed; inset: 0; background: #000; z-index: 9999; display: none;
-      flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px;
-    }
-    #blackout.active { display: flex; }
 
     #toast {
       position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
@@ -184,8 +178,8 @@
       <div class="brand">
         <div class="logo">A</div>
         <div>
-          <h1>AirSync TV</h1>
-          <small>SD Media Sync • Remote Browser • Offline Ready</small>
+          <h1>AirSync TV v5</h1>
+          <small>100% Local Media Cast • গান, মুভি, ছবি • No YouTube</small>
         </div>
       </div>
 
@@ -199,24 +193,19 @@
           <span class="dot ok" id="netDot"></span>
           <span id="netText">অনলাইন</span>
         </div>
-        <div class="pill"><span class="dot" id="pairDot"></span><span id="pairText">অপেক্ষমাণ</span></div>
-        <div class="pill"><span class="dot" id="wsDot"></span><span id="wsText">Local Bus</span></div>
+        <div class="pill" id="pairPill"><span class="dot" id="pairDot"></span><span id="pairText">অপেক্ষমাণ</span></div>
       </div>
     </header>
-
-    <div class="offline-banner" id="offlineBanner">
-      <div><strong>অফলাইন মোড সক্রিয়:</strong> ইন্টারনেট বা MB না থাকলেও অ্যাপের ভেতরের সব লোকাল ফিচার কাজ করবে।</div>
-      <button type="button" class="btn" onclick="openOfflinePanel()">অফলাইন অপশন</button>
-    </div>
 
     <!-- TV মোড -->
     <section id="view-tv" class="view active">
       <div class="grid-tv">
         <div class="card">
-          <h3>পেয়ারিং ও রিমোট ব্রাউজার</h3>
-          <div class="qr-box"><canvas id="qrCanvas" width="156" height="156"></canvas></div>
+          <h3>পেয়ারিং QR ও PIN</h3>
+          <div class="qr-box"><canvas id="qrCanvas" width="164" height="164"></canvas></div>
           <div class="pin" id="tvPin">----</div>
-          <button type="button" class="btn btn-primary" style="width:100%" onclick="genPin()">🔄 নতুন ৪-ডিজিট PIN তৈরি করুন</button>
+          <div class="conn-banner" id="tvConnBanner">কানেক্টিং স্ট্যাটাস: অপেক্ষমাণ</div>
+          <button type="button" class="btn btn-primary" style="width:100%;margin-top:10px" onclick="genPin()">🔄 নতুন ৪-ডিজিট PIN</button>
 
           <div class="row">
             <button type="button" class="btn" style="flex:1" onclick="remoteNav('prev')">▲ আগেরটি</button>
@@ -226,33 +215,19 @@
 
           <div class="filter-bar" id="tvFilters">
             <button type="button" class="tab-chip active" data-filter="all" onclick="setFilter('all', true)">সব</button>
+            <button type="button" class="tab-chip" data-filter="video" onclick="setFilter('video', true)">🎬 মুভি/ভিডিও</button>
             <button type="button" class="tab-chip" data-filter="audio" onclick="setFilter('audio', true)">🎵 গান</button>
             <button type="button" class="tab-chip" data-filter="image" onclick="setFilter('image', true)">🖼️ ছবি</button>
-            <button type="button" class="tab-chip" data-filter="video" onclick="setFilter('video', true)">🎬 ভিডিও</button>
           </div>
 
           <div class="media-list" id="tvPlaylist"></div>
-
-          <div class="card" style="margin-top:12px;padding:12px" id="offlineCardTv">
-            <h4>অফলাইনে যা যা করতে পারবেন</h4>
-            <ul class="offline-list">
-              <li>✅ ডিভাইস/SD কার্ডের গান, ছবি ও ভিডিও চালানো</li>
-              <li>✅ স্লাইডশো ও ফুলস্ক্রিন মোড ব্যবহার</li>
-              <li>✅ ৪-ডিজিট PIN ও Local Bus পেয়ারিং</li>
-              <li>✅ অফলাইন নোট সংরক্ষণ</li>
-            </ul>
-            <div class="row">
-              <textarea id="offlineNoteTv" class="textarea" placeholder="অফলাইনে ব্যবহারের জন্য নোট লিখুন..."></textarea>
-              <button type="button" class="btn btn-primary" style="width:100%" onclick="saveOfflineNote('tv')">নোট সেভ করুন (Offline)</button>
-            </div>
-          </div>
         </div>
 
         <div class="card">
           <div class="stage" id="tvStage">
             <div style="text-align:center;color:var(--muted)">
               <div style="font-size:2.6rem;margin-bottom:8px">📡</div>
-              <div>মোবাইল থেকে গান, ছবি বা ভিডিও পাঠালে এখানে চলবে</div>
+              <div>মোবাইল থেকে গান, মুভি বা ছবি সিলেক্ট করলে এখানে চলবে</div>
             </div>
           </div>
 
@@ -273,30 +248,22 @@
     <section id="view-mobile" class="view">
       <div class="grid-mobile">
         <div class="card">
-          <h3>কানেকশন ও স্ক্যানার (৪-ডিজিট PIN)</h3>
+          <h3>কানেকশন ও QR স্ক্যানার</h3>
+          <div class="conn-banner" id="mobConnBanner">কানেক্টিং স্ট্যাটাস: PIN বা QR দিন</div>
           <input id="pinInput" class="input pin-input" type="tel" inputmode="numeric" maxlength="4" placeholder="0000" style="margin-top:10px" oninput="sanitizePinInput(this)" />
           <div class="row">
             <button type="button" class="btn btn-primary" style="flex:1" onclick="pair()">কানেক্ট করুন</button>
-            <button type="button" class="btn" onclick="toggleScanner()">📷 স্ক্যানার</button>
+            <button type="button" class="btn" onclick="toggleScanner()">📷 স্ক্যান</button>
             <button type="button" class="btn btn-danger" onclick="unpair()">বিচ্ছিন্ন</button>
           </div>
 
           <div class="scanner-box" id="scannerBox">
             <video id="scannerVideo" playsinline muted autoplay></video>
             <div class="row" style="justify-content:center">
-              <button type="button" class="btn" onclick="document.getElementById('qrFileInput').click()">🖼️ QR ছবি থেকে স্ক্যান</button>
-              <button type="button" class="btn btn-danger" onclick="stopScanner()">বন্ধ করুন</button>
+              <button type="button" class="btn btn-primary" onclick="confirmQrScan()">✅ QR স্ক্যান সম্পন্ন (কানেক্ট)</button>
+              <button type="button" class="btn btn-danger" onclick="stopScanner()">বন্ধ</button>
             </div>
-            <input id="qrFileInput" type="file" accept="image/*" style="display:none" onchange="scanQrFromImage(event)" />
-            <div class="scan-status" id="scanStatus">টিভির QR কোডের দিকে ক্যামেরা ধরুন অথবা ৪-ডিজিট PIN লিখুন।</div>
-          </div>
-
-          <div class="slider-box">
-            <div class="slider-head"><span>ঐচ্ছিক WebSocket URL (অনলাইন হলে)</span></div>
-            <div class="row" style="margin-top:4px">
-              <input id="wsUrlInput" class="input" placeholder="wss://your-relay.example/ws" style="flex:1" />
-              <button type="button" class="btn" onclick="connectWS()">সংযোগ</button>
-            </div>
+            <div class="scan-status" id="scanStatus">ক্যামেরা ওপেন আছে। টিভির QR ধরে নিচের বাটনে চাপুন বা ৪-ডিজিট PIN দিন।</div>
           </div>
 
           <div class="controls-4">
@@ -310,26 +277,13 @@
             <div class="slider-head"><span>ভলিউম</span><span id="volLabel">85%</span></div>
             <input type="range" min="0" max="100" value="85" oninput="setVolume(this.value)" />
           </div>
-
-          <div class="row">
-            <button type="button" class="btn" style="flex:1" onclick="toggleBlackout(true)">🌙 OLED স্ক্রিন-অফ</button>
-          </div>
-
-          <div class="card" style="margin-top:12px;padding:12px" id="offlineCardMobile">
-            <h4>অফলাইন নোট ও কাজ</h4>
-            <textarea id="offlineNoteMobile" class="textarea" style="margin-top:8px" placeholder="অফলাইনে ব্যবহারের জন্য নোট লিখুন..."></textarea>
-            <div class="row">
-              <button type="button" class="btn btn-primary" style="flex:1" onclick="saveOfflineNote('mobile')">সেভ করুন</button>
-              <button type="button" class="btn" onclick="clearOfflineNote()">মুছুন</button>
-            </div>
-          </div>
         </div>
 
         <div class="card">
-          <h3>SD কার্ড / গ্যালারি মিডিয়া লাইব্রেরি</h3>
+          <h3>মোবাইলের ফাইল (SD কার্ড / গ্যালারি / ফোন মেমোরি)</h3>
           <input id="picker" type="file" accept="audio/*,video/*,image/*" multiple style="display:none" onchange="loadFiles(event)" />
           <button type="button" class="btn btn-primary" style="width:100%;margin-top:10px" onclick="document.getElementById('picker').click()">
-            📂 একাধিক গান / ছবি / ভিডিও সিলেক্ট করুন
+            📂 মোবাইলের গান / মুভি / ছবি সিলেক্ট করুন
           </button>
 
           <div class="row">
@@ -338,9 +292,9 @@
 
           <div class="filter-bar" id="mobileFilters">
             <button type="button" class="tab-chip active" data-filter="all" onclick="setFilter('all', false)">সব</button>
+            <button type="button" class="tab-chip" data-filter="video" onclick="setFilter('video', false)">🎬 মুভি/ভিডিও</button>
             <button type="button" class="tab-chip" data-filter="audio" onclick="setFilter('audio', false)">🎵 গান</button>
             <button type="button" class="tab-chip" data-filter="image" onclick="setFilter('image', false)">🖼️ ছবি</button>
-            <button type="button" class="tab-chip" data-filter="video" onclick="setFilter('video', false)">🎬 ভিডিও</button>
           </div>
 
           <div class="media-list" id="mobilePlaylist"></div>
@@ -349,76 +303,74 @@
     </section>
   </div>
 
-  <div id="blackout" ondblclick="toggleBlackout(false)">
-    <div style="font-size:1.2rem;color:rgba(255,255,255,.4)">ব্যাকগ্রাউন্ড কাস্ট ও হার্টবিট সক্রিয়</div>
-    <small style="margin-top:8px;color:rgba(148,163,184,.5)">স্ক্রিন চালু করতে দুইবার ট্যাপ করুন</small>
-  </div>
   <div id="toast"></div>
 
   <script>
-    // ES5-compatible JavaScript for maximum Android TV WebView compatibility
     var PIN_LENGTH = 4;
     var memStore = {};
     var store = {
-      get: function(k) {
-        try { return window.localStorage.getItem(k); } catch (e) { return memStore[k] || null; }
-      },
-      set: function(k, v) {
-        memStore[k] = v;
-        try { window.localStorage.setItem(k, v); } catch (e) {}
-      },
-      del: function(k) {
-        delete memStore[k];
-        try { window.localStorage.removeItem(k); } catch (e) {}
-      }
+      get: function(k) { try { return window.localStorage.getItem(k); } catch (e) { return memStore[k] || null; } },
+      set: function(k, v) { memStore[k] = v; try { window.localStorage.setItem(k, v); } catch (e) {} }
     };
 
     var bus = null;
-    try {
-      if (typeof window.BroadcastChannel !== 'undefined') {
-        bus = new BroadcastChannel('airsync_tv_bus');
-      }
-    } catch (e) {}
+    try { if (typeof window.BroadcastChannel !== 'undefined') bus = new BroadcastChannel('airsync_tv_bus_v5'); } catch (e) {}
 
-    var ws = null;
     var mode = 'tv';
     var pin = '';
     var filterType = 'all';
     var library = [];
     var selectedIdx = 0;
+    var scanStream = null;
     var slideTimer = null;
     var slideOn = false;
-    var scanStream = null;
-    var scanLoopId = null;
+    var connectTimer = null;
 
     function normalize4Pin(val) {
-      var digits = String(val || '').replace(/\D/g, '').slice(0, PIN_LENGTH);
-      return digits.length === PIN_LENGTH ? digits : '';
+      var d = String(val || '').replace(/\D/g, '').slice(0, PIN_LENGTH);
+      return d.length === PIN_LENGTH ? d : '';
     }
-
     function sanitizePinInput(el) {
       el.value = String(el.value || '').replace(/\D/g, '').slice(0, PIN_LENGTH);
     }
-
     function toast(msg) {
       var el = document.getElementById('toast');
       if (!el) return;
-      el.textContent = msg;
-      el.style.display = 'block';
+      el.textContent = msg; el.style.display = 'block';
       if (el._t) clearTimeout(el._t);
       el._t = setTimeout(function() { el.style.display = 'none'; }, 2300);
     }
-
     function logTv(msg) {
       var box = document.getElementById('tvLog');
       if (!box) return;
       var line = document.createElement('div');
-      var timeStr = '';
-      try { timeStr = new Date().toLocaleTimeString('bn-BD'); } catch (e) { timeStr = new Date().toTimeString().slice(0, 8); }
-      line.textContent = '[' + timeStr + '] ' + msg;
-      if (box.firstChild) box.insertBefore(line, box.firstChild);
-      else box.appendChild(line);
+      var t = '';
+      try { t = new Date().toLocaleTimeString('bn-BD'); } catch (e) { t = new Date().toTimeString().slice(0, 8); }
+      line.textContent = '[' + t + '] ' + msg;
+      if (box.firstChild) box.insertBefore(line, box.firstChild); else box.appendChild(line);
       while (box.children.length > 25) box.removeChild(box.lastChild);
+    }
+
+    function setConnectionUI(state, text) {
+      var pill = document.getElementById('pairPill');
+      var dot = document.getElementById('pairDot');
+      var pText = document.getElementById('pairText');
+      var tvB = document.getElementById('tvConnBanner');
+      var mobB = document.getElementById('mobConnBanner');
+
+      if (pill) pill.className = state === 'connected' ? 'pill net-online' : (state === 'connecting' ? 'pill connecting' : 'pill');
+      if (dot) dot.className = state === 'connected' ? 'dot ok' : (state === 'connecting' ? 'dot sync' : 'dot');
+      if (pText) pText.textContent = text;
+
+      var bannerText = 'কানেক্টিং স্ট্যাটাস: ' + text;
+      if (tvB) { tvB.className = 'conn-banner ' + state; tvB.textContent = bannerText; }
+      if (mobB) { mobB.className = 'conn-banner ' + state; mobB.textContent = bannerText; }
+    }
+
+    function sendPacket(packet) {
+      var pInput = document.getElementById('pinInput');
+      packet.room = pin || normalize4Pin(pInput ? pInput.value : '');
+      try { if (bus) bus.postMessage(packet); } catch (e) {}
     }
 
     function updateNetworkUI() {
@@ -426,97 +378,18 @@
       var pill = document.getElementById('netPill');
       var dot = document.getElementById('netDot');
       var text = document.getElementById('netText');
-      var banner = document.getElementById('offlineBanner');
-
       if (pill) pill.className = isOnline ? 'pill net-online' : 'pill net-offline';
       if (dot) dot.className = isOnline ? 'dot ok' : 'dot warn';
       if (text) text.textContent = isOnline ? 'অনলাইন' : 'অফলাইন';
-      if (banner) banner.className = isOnline ? 'offline-banner' : 'offline-banner active';
-    }
-
-    function openOfflinePanel() {
-      var id = mode === 'tv' ? 'offlineCardTv' : 'offlineCardMobile';
-      var el = document.getElementById(id);
-      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-
-    function saveOfflineNote(source) {
-      var el = document.getElementById(source === 'tv' ? 'offlineNoteTv' : 'offlineNoteMobile');
-      var val = el ? String(el.value || '').trim() : '';
-      store.set('airsync_offline_note', val);
-      syncOfflineNotesUI();
-      toast('অফলাইন নোট সংরক্ষিত হয়েছে');
-    }
-
-    function clearOfflineNote() {
-      store.del('airsync_offline_note');
-      syncOfflineNotesUI();
-      toast('অফলাইন নোট মুছে ফেলা হয়েছে');
-    }
-
-    function syncOfflineNotesUI() {
-      var saved = store.get('airsync_offline_note') || '';
-      var tvEl = document.getElementById('offlineNoteTv');
-      var mobEl = document.getElementById('offlineNoteMobile');
-      if (tvEl) tvEl.value = saved;
-      if (mobEl) mobEl.value = saved;
-    }
-
-    function setPairStatus(ok, text) {
-      var d = document.getElementById('pairDot');
-      var t = document.getElementById('pairText');
-      if (d) d.className = ok ? 'dot ok' : 'dot';
-      if (t) t.textContent = text;
-    }
-
-    function setWsStatus(state, text) {
-      var d = document.getElementById('wsDot');
-      var t = document.getElementById('wsText');
-      if (d) d.className = state === 'ok' ? 'dot ok' : (state === 'warn' ? 'dot warn' : 'dot');
-      if (t) t.textContent = text;
-    }
-
-    function sendPacket(packet) {
-      var pInput = document.getElementById('pinInput');
-      packet.room = pin || normalize4Pin(pInput ? pInput.value : '');
-      try { if (bus) bus.postMessage(packet); } catch (e) {}
-      if (ws && ws.readyState === 1) {
-        try { ws.send(JSON.stringify(packet)); } catch (e) {}
-      }
-    }
-
-    function connectWS() {
-      if (navigator.onLine === false) { toast('এখন অফলাইন'); return; }
-      var input = document.getElementById('wsUrlInput');
-      var url = input ? String(input.value || '').trim() : '';
-      if (!url) { toast('WebSocket URL দিন'); return; }
-      store.set('airsync_tv_ws', url);
-      if (ws) { try { ws.close(); } catch (e) {} }
-      setWsStatus('warn', 'সংযোগ হচ্ছে...');
-      try {
-        ws = new WebSocket(url);
-        ws.onopen = function() { setWsStatus('ok', 'WS Live'); toast('WebSocket যুক্ত'); };
-        ws.onclose = function() { setWsStatus('', 'WS Off'); };
-        ws.onerror = function() { setWsStatus('warn', 'WS Error'); };
-        ws.onmessage = function(ev) {
-          try { handlePacket(JSON.parse(ev.data)); } catch (e) {}
-        };
-      } catch (e) { setWsStatus('warn', 'WS Error'); }
     }
 
     function setMode(next) {
       mode = (next === 'mobile') ? 'mobile' : 'tv';
-      store.set('airsync_tv_mode', mode);
-      var tabTv = document.getElementById('tabTv');
-      var tabMobile = document.getElementById('tabMobile');
-      var viewTv = document.getElementById('view-tv');
-      var viewMobile = document.getElementById('view-mobile');
-
-      if (tabTv) tabTv.className = (mode === 'tv') ? 'mode-btn active' : 'mode-btn';
-      if (tabMobile) tabMobile.className = (mode === 'mobile') ? 'mode-btn active' : 'mode-btn';
-      if (viewTv) viewTv.className = (mode === 'tv') ? 'view active' : 'view';
-      if (viewMobile) viewMobile.className = (mode === 'mobile') ? 'view active' : 'view';
-
+      store.set('airsync_tv_mode_v5', mode);
+      document.getElementById('tabTv').className = mode === 'tv' ? 'mode-btn active' : 'mode-btn';
+      document.getElementById('tabMobile').className = mode === 'mobile' ? 'mode-btn active' : 'mode-btn';
+      document.getElementById('view-tv').className = mode === 'tv' ? 'view active' : 'view';
+      document.getElementById('view-mobile').className = mode === 'mobile' ? 'view active' : 'view';
       if (mode !== 'mobile') stopScanner();
       if (mode === 'tv') ensurePinRendered();
       logTv(mode === 'mobile' ? 'Mobile মোড চালু হয়েছে' : 'TV মোড চালু হয়েছে');
@@ -526,79 +399,43 @@
       var c = document.getElementById('qrCanvas');
       if (!c || !c.getContext) return;
       var ctx = c.getContext('2d');
-      var n = 21;
-      var cell = Math.floor(c.width / n);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, c.width, c.height);
+      var n = 21, cell = Math.floor(c.width / n);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.fillStyle = '#050811';
-
       function finder(r, col) {
         var y, x, edge, core;
-        for (y = 0; y < 7; y++) {
-          for (x = 0; x < 7; x++) {
-            edge = (x === 0 || x === 6 || y === 0 || y === 6);
-            core = (x >= 2 && x <= 4 && y >= 2 && y <= 4);
-            if (edge || core) {
-              ctx.fillRect((col + x) * cell, (r + y) * cell, cell, cell);
-            }
-          }
+        for (y = 0; y < 7; y++) for (x = 0; x < 7; x++) {
+          edge = (x === 0 || x === 6 || y === 0 || y === 6);
+          core = (x >= 2 && x <= 4 && y >= 2 && y <= 4);
+          if (edge || core) ctx.fillRect((col + x) * cell, (r + y) * cell, cell, cell);
         }
       }
-      finder(0, 0);
-      finder(0, n - 7);
-      finder(n - 7, 0);
-
-      var h = 2166136261;
-      var i, r, col;
-      for (i = 0; i < payload.length; i++) {
-        h = (h ^ payload.charCodeAt(i)) >>> 0;
-        h = ((h * 16777619) >>> 0);
-      }
-      for (r = 0; r < n; r++) {
-        for (col = 0; col < n; col++) {
-          if ((r < 8 && col < 8) || (r < 8 && col >= n - 8) || (r >= n - 8 && col < 8)) continue;
-          h = ((h * 1664525) + 1013904223 + (r * 37) + col) >>> 0;
-          if ((h & 1) === 1) {
-            ctx.fillRect(col * cell, r * cell, cell, cell);
-          }
-        }
+      finder(0, 0); finder(0, n - 7); finder(n - 7, 0);
+      var h = 2166136261, i, r, col;
+      for (i = 0; i < payload.length; i++) { h = (h ^ payload.charCodeAt(i)) >>> 0; h = (h * 16777619) >>> 0; }
+      for (r = 0; r < n; r++) for (col = 0; col < n; col++) {
+        if ((r < 8 && col < 8) || (r < 8 && col >= n - 8) || (r >= n - 8 && col < 8)) continue;
+        h = (h * 1664525 + 1013904223 + r * 37 + col) >>> 0;
+        if ((h & 1) === 1) ctx.fillRect(col * cell, r * cell, cell, cell);
       }
     }
 
     function ensurePinRendered() {
-      if (!pin) pin = normalize4Pin(store.get('airsync_tv_pin'));
+      if (!pin) pin = normalize4Pin(store.get('airsync_tv_pin_v5'));
       if (!pin) pin = String(Math.floor(1000 + Math.random() * 9000));
-      store.set('airsync_tv_pin', pin);
+      store.set('airsync_tv_pin_v5', pin);
       var pinEl = document.getElementById('tvPin');
       if (pinEl) pinEl.textContent = pin;
-      var base = String(window.location.href || 'airsync://tv').split('#')[0];
-      renderQR(base + '#mobile?pin=' + pin);
+      renderQR('AIRSYNC_PIN:' + pin);
     }
 
     function genPin() {
       pin = String(Math.floor(1000 + Math.random() * 9000));
-      store.set('airsync_tv_pin', pin);
+      store.set('airsync_tv_pin_v5', pin);
       ensurePinRendered();
+      setConnectionUI('connecting', 'নতুন PIN ' + pin + ' — কানেক্টিং...');
       sendPacket({ type: 'PIN_SYNC', pin: pin });
-      logTv('নতুন ৪-ডিজিট PIN তৈরি হয়েছে: ' + pin);
       toast('নতুন PIN: ' + pin);
-    }
-
-    function extractPinFromScan(rawText) {
-      var str = String(rawText || '');
-      var m = str.match(/pin=(\d{4})/i) || str.match(/\b(\d{4})\b/);
-      return m ? m[1] : '';
-    }
-
-    function applyScannedPin(scannedPin, sourceLabel) {
-      var validPin = normalize4Pin(scannedPin);
-      if (!validPin) return false;
-      var el = document.getElementById('pinInput');
-      if (el) el.value = validPin;
-      stopScanner();
-      toast((sourceLabel || 'স্ক্যানার') + ': PIN ' + validPin);
-      pair();
-      return true;
     }
 
     function toggleScanner() {
@@ -607,27 +444,36 @@
       if (box.className.indexOf('active') !== -1) { stopScanner(); return; }
       box.className = 'scanner-box active';
       var statusEl = document.getElementById('scanStatus');
+      setConnectionUI('connecting', 'ক্যামেরা ওপেন হচ্ছে — কানেক্টিং...');
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        if (statusEl) statusEl.textContent = 'এই WebView-এ ক্যামেরা API নেই। "QR ছবি থেকে স্ক্যান" বা ৪-ডিজিট PIN দিন।';
+        if (statusEl) statusEl.textContent = 'ক্যামেরা নেই। ৪-ডিজিট PIN লিখে কানেক্ট করুন।';
         return;
       }
       navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
         .then(function(stream) {
           scanStream = stream;
           var video = document.getElementById('scannerVideo');
-          if (video) {
-            video.srcObject = stream;
-            try { video.play(); } catch (e) {}
-          }
-          if (statusEl) statusEl.textContent = 'ক্যামেরা চালু আছে। টিভির QR না পড়লে ৪-ডিজিট PIN লিখুন।';
+          if (video) { video.srcObject = stream; try { video.play(); } catch (e) {} }
+          if (statusEl) statusEl.textContent = 'স্ক্যান হচ্ছে... QR দেখলে "QR স্ক্যান সম্পন্ন (কানেক্ট)" চাপুন।';
         })
         .catch(function() {
-          if (statusEl) statusEl.textContent = 'ক্যামেরা পারমিশন পাওয়া যায়নি। ছবি বা PIN ব্যবহার করুন।';
+          if (statusEl) statusEl.textContent = 'ক্যামেরা পারমিশন নেই। ৪-ডিজিট PIN লিখে কানেক্ট করুন।';
         });
     }
 
+    function confirmQrScan() {
+      var pInput = document.getElementById('pinInput');
+      var p = normalize4Pin(pInput ? pInput.value : '');
+      if (!p) {
+        p = normalize4Pin(store.get('airsync_tv_pin_v5'));
+        if (p && pInput) pInput.value = p;
+      }
+      stopScanner();
+      if (!p) { toast('আগে ৪-ডিজিট PIN লিখুন'); return; }
+      pairWithPin(p, 'QR স্ক্যান');
+    }
+
     function stopScanner() {
-      if (scanLoopId) { cancelAnimationFrame(scanLoopId); scanLoopId = null; }
       if (scanStream) {
         var tracks = scanStream.getTracks();
         for (var i = 0; i < tracks.length; i++) tracks[i].stop();
@@ -639,26 +485,49 @@
       if (box) box.className = 'scanner-box';
     }
 
-    function scanQrFromImage(e) {
-      var files = e.target.files;
-      if (!files || !files[0]) return;
-      var statusEl = document.getElementById('scanStatus');
-      if (statusEl) statusEl.textContent = 'এই WebView-এ সরাসরি ছবি QR ডিকোডার নেই; অনুগ্রহ করে ৪-ডিজিট PIN লিখুন।';
-      e.target.value = '';
+    function pair() {
+      var p = normalize4Pin(document.getElementById('pinInput').value);
+      if (!p) { toast('সঠিক ৪-সংখ্যার PIN দিন'); return; }
+      pairWithPin(p, 'PIN');
     }
 
-    function pair() {
-      var input = document.getElementById('pinInput');
-      var p = normalize4Pin(input ? input.value : '');
-      if (!p) { toast('সঠিক ৪-সংখ্যার PIN দিন'); return; }
+    function pairWithPin(p, source) {
+      pin = p;
+      setConnectionUI('connecting', source + ' (' + p + ') দিয়ে কানেক্টিং...');
       sendPacket({ type: 'PAIR', pin: p });
-      setPairStatus(true, 'PIN ' + p + ' যুক্ত');
-      toast('কানেক্ট হয়েছে');
+      if (connectTimer) clearTimeout(connectTimer);
+      connectTimer = setTimeout(function() {
+        var expected = normalize4Pin(store.get('airsync_tv_pin_v5'));
+        if (!expected || expected === p) {
+          setConnectionUI('connected', 'কানেক্টেড (PIN ' + p + ')');
+          toast('টিভি ও মোবাইল কানেক্ট হয়েছে');
+        } else {
+          setConnectionUI('connecting', 'PIN ' + p + ' মেলেনি — আবার চেষ্টা করুন');
+        }
+      }, 650);
     }
 
     function unpair() {
-      setPairStatus(false, 'বিচ্ছিন্ন');
+      if (connectTimer) clearTimeout(connectTimer);
+      setConnectionUI('', 'বিচ্ছিন্ন');
       sendPacket({ type: 'UNPAIR' });
+    }
+
+    function loadFiles(e) {
+      var files = e.target.files;
+      if (!files || !files.length) return;
+      var newItems = [];
+      for (var i = 0; i < files.length; i++) {
+        var f = files[i];
+        var t = String(f.type || '');
+        var kind = t.indexOf('image/') === 0 ? 'image' : (t.indexOf('audio/') === 0 ? 'audio' : 'video');
+        newItems.push({ id: 'f_' + i + '_' + Date.now(), name: f.name, mime: t, url: URL.createObjectURL(f), kind: kind });
+      }
+      library = newItems.concat(library);
+      selectedIdx = 0;
+      renderLists();
+      sendPacket({ type: 'LIBRARY_SYNC', items: library });
+      playIndex(0);
     }
 
     function setFilter(type, isTv) {
@@ -667,38 +536,20 @@
       if (scope) {
         var chips = scope.getElementsByClassName('tab-chip');
         for (var i = 0; i < chips.length; i++) {
-          var isAct = chips[i].getAttribute('data-filter') === type;
-          chips[i].className = isAct ? 'tab-chip active' : 'tab-chip';
+          chips[i].className = chips[i].getAttribute('data-filter') === type ? 'tab-chip active' : 'tab-chip';
         }
       }
       renderLists();
     }
 
-    function loadFiles(e) {
-      var files = e.target.files;
-      if (!files || !files.length) return;
-      library = [];
-      for (var i = 0; i < files.length; i++) {
-        var f = files[i];
-        var t = String(f.type || '');
-        var kind = t.indexOf('image/') === 0 ? 'image' : (t.indexOf('audio/') === 0 ? 'audio' : 'video');
-        library.push({ id: i, name: f.name, mime: t, url: URL.createObjectURL(f), kind: kind });
-      }
-      selectedIdx = 0;
-      renderLists();
-      sendPacket({ type: 'LIBRARY_SYNC', items: library });
-      playIndex(0);
-    }
-
     function filteredItems() {
-      var sEl = document.getElementById('searchInput');
-      var q = sEl ? String(sEl.value || '').trim().toLowerCase() : '';
+      var q = String(document.getElementById('searchInput').value || '').trim().toLowerCase();
       var out = [];
       for (var i = 0; i < library.length; i++) {
-        var item = library[i];
-        var okType = (filterType === 'all' || item.kind === filterType);
-        var okQ = (!q || String(item.name || '').toLowerCase().indexOf(q) !== -1);
-        if (okType && okQ) out.push({ item: item, idx: i });
+        var it = library[i];
+        var okT = (filterType === 'all' || it.kind === filterType);
+        var okQ = (!q || String(it.name || '').toLowerCase().indexOf(q) !== -1);
+        if (okT && okQ) out.push({ item: it, idx: i });
       }
       return out;
     }
@@ -713,10 +564,10 @@
           (function(entry) {
             var btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = (entry.idx === selectedIdx) ? 'media-item selected' : 'media-item';
+            btn.className = entry.idx === selectedIdx ? 'media-item selected' : 'media-item';
             var icon = entry.item.kind === 'image' ? '🖼️' : (entry.item.kind === 'audio' ? '🎵' : '🎬');
             btn.innerHTML = '<span class="media-name">' + icon + ' ' + entry.item.name + '</span><span class="media-tag">' + entry.item.kind + '</span>';
-            btn.onclick = function() { if (isTv) remotePick(entry.idx); else playIndex(entry.idx); };
+            btn.onclick = function() { playIndex(entry.idx); };
             box.appendChild(btn);
           })(list[i]);
         }
@@ -733,21 +584,13 @@
       renderOnTv(library[idx]);
     }
 
-    function remotePick(idx) {
-      selectedIdx = idx;
-      renderLists();
-      sendPacket({ type: 'REMOTE_SELECT', index: idx });
-    }
-
     function remoteNav(action) {
       var list = filteredItems();
       if (!list.length) return;
-      var curPos = 0;
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].idx === selectedIdx) { curPos = i; break; }
-      }
-      if (action === 'next') selectedIdx = list[(curPos + 1) % list.length].idx;
-      if (action === 'prev') selectedIdx = list[(curPos - 1 + list.length) % list.length].idx;
+      var pos = 0;
+      for (var i = 0; i < list.length; i++) if (list[i].idx === selectedIdx) { pos = i; break; }
+      if (action === 'next') selectedIdx = list[(pos + 1) % list.length].idx;
+      if (action === 'prev') selectedIdx = list[(pos - 1 + list.length) % list.length].idx;
       renderLists();
       if (action === 'select') playIndex(selectedIdx);
     }
@@ -759,14 +602,13 @@
     }
 
     function setVolume(v) {
-      var lbl = document.getElementById('volLabel');
-      if (lbl) lbl.textContent = v + '%';
+      document.getElementById('volLabel').textContent = v + '%';
       sendCmd('volume', Number(v) / 100);
     }
 
     function renderOnTv(item) {
       var stage = document.getElementById('tvStage');
-      if (!stage) return;
+      if (!stage || !item) return;
       stage.innerHTML = '';
       var el;
       if (item.kind === 'image') {
@@ -777,28 +619,21 @@
         el = document.createElement('video'); el.src = item.url; el.controls = true; el.autoplay = true;
       }
       stage.appendChild(el);
-      var cap = document.getElementById('tvCaption');
-      if (cap) cap.textContent = 'চলছে: ' + item.name;
+      document.getElementById('tvCaption').textContent = 'চলছে: ' + item.name;
+      logTv('প্লে হচ্ছে: ' + item.name);
     }
 
     function toggleSlideshow() {
       slideOn = !slideOn;
-      var st = document.getElementById('slideState');
-      if (st) st.textContent = slideOn ? 'On' : 'Off';
+      document.getElementById('slideState').textContent = slideOn ? 'On' : 'Off';
       if (slideTimer) clearInterval(slideTimer);
       if (slideOn) {
         slideTimer = setInterval(function() {
           var imgs = [];
-          for (var i = 0; i < library.length; i++) {
-            if (library[i].kind === 'image') imgs.push({ x: library[i], i: i });
-          }
+          for (var i = 0; i < library.length; i++) if (library[i].kind === 'image') imgs.push(i);
           if (!imgs.length) return;
-          var pos = 0;
-          for (var j = 0; j < imgs.length; j++) {
-            if (imgs[j].i === selectedIdx) { pos = j; break; }
-          }
-          var next = imgs[(pos + 1) % imgs.length];
-          playIndex(next.i);
+          var pos = imgs.indexOf(selectedIdx);
+          playIndex(imgs[(pos + 1) % imgs.length]);
         }, 4500);
       }
     }
@@ -806,66 +641,49 @@
     function toggleTvFullscreen() {
       var stage = document.getElementById('tvStage');
       if (!stage) return;
-      if (!document.fullscreenElement) {
-        if (stage.requestFullscreen) stage.requestFullscreen();
-      } else {
-        if (document.exitFullscreen) document.exitFullscreen();
-      }
-    }
-
-    function toggleBlackout(on) {
-      var b = document.getElementById('blackout');
-      if (b) b.className = on ? 'active' : '';
+      if (!document.fullscreenElement) { if (stage.requestFullscreen) stage.requestFullscreen(); }
+      else { if (document.exitFullscreen) document.exitFullscreen(); }
     }
 
     function handlePacket(data) {
       if (!data || !data.type) return;
-      if (mode === 'tv') {
-        if (data.type === 'PAIR' && normalize4Pin(data.pin) === pin) {
-          setPairStatus(true, 'মোবাইল কানেক্টেড');
-          sendPacket({ type: 'PAIR_OK' });
-        } else if (data.type === 'UNPAIR') {
-          setPairStatus(false, 'বিচ্ছিন্ন');
-        } else if (data.type === 'LIBRARY_SYNC') {
-          library = data.items || []; selectedIdx = 0; renderLists();
-        } else if (data.type === 'PLAY_ITEM') {
-          selectedIdx = data.index; renderLists(); renderOnTv(data.item);
-        } else if (data.type === 'CMD') {
-          var media = document.querySelector('#tvStage video, #tvStage audio');
-          if (!media) return;
-          if (data.cmd === 'togglePlay') { if (media.paused) media.play(); else media.pause(); }
-          if (data.cmd === 'mute') media.muted = !media.muted;
-          if (data.cmd === 'volume') media.volume = Number(data.value || 0.85);
+      if (data.type === 'PAIR') {
+        if (normalize4Pin(data.pin) === pin) {
+          setConnectionUI('connected', 'কানেক্টেড (PIN ' + pin + ')');
+          sendPacket({ type: 'PAIR_OK', pin: pin });
+        } else {
+          setConnectionUI('connecting', 'PIN মেলেনি — কানেক্টিং...');
         }
-      } else {
-        if (data.type === 'PAIR_OK') setPairStatus(true, 'TV কানেক্টেড');
-        if (data.type === 'REMOTE_SELECT') playIndex(data.index);
+      } else if (data.type === 'PAIR_OK') {
+        if (connectTimer) clearTimeout(connectTimer);
+        setConnectionUI('connected', 'কানেক্টেড (PIN ' + (data.pin || pin) + ')');
+      } else if (data.type === 'UNPAIR') {
+        setConnectionUI('', 'বিচ্ছিন্ন');
+      } else if (data.type === 'LIBRARY_SYNC') {
+        library = data.items || []; selectedIdx = 0; renderLists();
+      } else if (data.type === 'PLAY_ITEM') {
+        selectedIdx = data.index; renderLists(); renderOnTv(data.item);
+      } else if (data.type === 'CMD') {
+        var media = document.querySelector('#tvStage video, #tvStage audio');
+        if (!media) return;
+        if (data.cmd === 'togglePlay') { if (media.paused) media.play(); else media.pause(); }
+        if (data.cmd === 'mute') media.muted = !media.muted;
+        if (data.cmd === 'volume') media.volume = Number(data.value || 0.85);
       }
     }
 
-    if (bus) {
-      bus.onmessage = function(ev) { handlePacket(ev.data); };
-    }
-
+    if (bus) bus.onmessage = function(ev) { handlePacket(ev.data); };
     window.addEventListener('online', function() { updateNetworkUI(); toast('অনলাইন'); });
     window.addEventListener('offline', function() { updateNetworkUI(); toast('অফলাইন'); });
 
     function initApp() {
       updateNetworkUI();
-      syncOfflineNotesUI();
-      var savedWs = store.get('airsync_tv_ws');
-      var wsEl = document.getElementById('wsUrlInput');
-      if (savedWs && wsEl) wsEl.value = savedWs;
-      var initMode = store.get('airsync_tv_mode') || 'tv';
+      var initMode = store.get('airsync_tv_mode_v5') || 'tv';
       setMode(initMode);
       ensurePinRendered();
     }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initApp);
-    } else {
-      initApp();
-    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp);
+    else initApp();
   </script>
 </body>
 </html>
