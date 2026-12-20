@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>AirSync TV v7</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <style>
 :root{--bg:#050811;--panel:#0d1426;--p2:#192642;--bd:rgba(148,163,184,.28);--ac:#38bdf8;--ac2:#a855f7;--ok:#22c55e;--tx:#f8fafc;--mu:#94a3b8}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -49,6 +51,7 @@ body{font-family:system-ui,"Noto Sans Bengali",sans-serif;background:var(--bg);c
       <div class="card">
         <h3>টিভির PIN</h3>
         <div class="pin" id="tvPin">----</div>
+        <div id="qr" style="background:#fff;padding:8px;border-radius:10px;width:fit-content;margin:6px auto"></div>
         <div style="color:var(--mu);font-size:.85rem;text-align:center">মোবাইলে এই PIN দিয়ে কানেক্ট করুন। দুটো ডিভাইসেই ইন্টারনেট লাগবে।</div>
         <div class="row"><button class="btn" style="flex:1" onclick="newPin()">🔄 নতুন PIN</button><button class="btn" style="flex:1" onclick="fs()">⛶ ফুলস্ক্রিন</button></div>
         <div id="tvCap" style="margin-top:12px;color:var(--mu);font-size:.85rem">কিছু চলছে না</div>
@@ -62,13 +65,14 @@ body{font-family:system-ui,"Noto Sans Bengali",sans-serif;background:var(--bg);c
       <div class="card">
         <h3>টিভির সাথে কানেক্ট</h3>
         <input id="pinIn" class="in" type="tel" inputmode="numeric" maxlength="4" placeholder="টিভির ৪-সংখ্যার PIN" style="margin-top:10px;text-align:center;font-size:1.4rem;letter-spacing:.3em" />
-        <div class="row"><button class="btn pri" style="flex:1" onclick="pair()">কানেক্ট করুন</button><button class="btn" onclick="unpair()">বিচ্ছিন্ন</button></div>
+        <div class="row"><button class="btn pri" style="flex:1" onclick="pair()">কানেক্ট করুন</button><button class="btn" onclick="scan()">📷 QR স্ক্যান</button><button class="btn" onclick="unpair()">বিচ্ছিন্ন</button></div>
+        <div id="scBox" style="display:none;margin-top:10px"><video id="scV" playsinline muted style="width:100%;max-height:240px;border-radius:10px;background:#000;object-fit:cover"></video><canvas id="scC" style="display:none"></canvas><button class="btn" style="margin-top:6px" onclick="stopScan()">স্ক্যান বন্ধ</button></div>
         <div class="row" id="ctl" style="display:none">
           <button class="btn" onclick="nav(-1)">⏮</button><button class="btn" onclick="tp()">⏯</button><button class="btn" onclick="nav(1)">⏭</button>
           <button class="btn" onclick="send({type:'MUTE'})">🔇 টিভি মিউট</button><button class="btn" onclick="slide()">🖼️ স্লাইডশো: <span id="sl">Off</span></button>
         </div>
         <video id="pv" controls playsinline muted></video>
-        <div class="note">সব ফাইল ফোন থেকেই সরাসরি টিভিতে স্ট্রিম হয়, আপলোড হয় না। ভিডিও চলার সময় মোবাইলের অ্যাপ বন্ধ বা স্ক্রিন অফ করবেন না।</div>
+        <div class="note">সব ফাইল ফোন থেকেই সরাসরি টিভিতে স্ট্রিম হয়, আপলোড হয় না। স্ক্রিন অফ থাকলেও কানেকশন ধরে রাখার চেষ্টা করা হয় ও বিচ্ছিন্ন হলে নিজে থেকে আবার যুক্ত হয়। ব্যাটারি সেভার বন্ধ রাখুন।</div>
       </div>
       <div class="card">
         <h3>মোবাইলের ফাইল</h3>
@@ -86,6 +90,8 @@ body{font-family:system-ui,"Noto Sans Bengali",sans-serif;background:var(--bg);c
 <div id="toast"></div>
 
 <script>
+var TURN={username:'openrelayproject',credential:'openrelayproject'};
+var CFG={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'turn:openrelay.metered.ca:80',username:TURN.username,credential:TURN.credential},{urls:'turn:openrelay.metered.ca:443',username:TURN.username,credential:TURN.credential},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:TURN.username,credential:TURN.credential}]}};
 var PFX='airsynctv7-', mode='tv', peer=null, conn=null, call=null, pin='', lib=[], sel=-1, ft='all', slT=null;
 function $(i){return document.getElementById(i);}
 function toast(m){var e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none';},2500);}
@@ -109,9 +115,9 @@ function startTv(){
   openTvPeer();
 }
 function openTvPeer(){
-  cleanup(); $('tvPin').textContent=pin; status('সার্ভারে যুক্ত হচ্ছে...',false);
+  cleanup(); $('tvPin').textContent=pin; drawQr(); status('সার্ভারে যুক্ত হচ্ছে...',false);
   try{localStorage.setItem('as7pin',pin);}catch(e){}
-  peer=new Peer(PFX+pin);
+  peer=new Peer(PFX+pin,CFG);peer.on('disconnected',function(){try{peer.reconnect();}catch(e){}});
   peer.on('open',function(){status('অপেক্ষমাণ — PIN '+pin,false);});
   peer.on('error',function(err){
     if(err.type==='unavailable-id'){pin=rnd();openTvPeer();}
@@ -149,21 +155,60 @@ function unmute(){var v=document.querySelector('#stage video');if(v){v.muted=fal
 function fs(){var s=$('stage');if(!document.fullscreenElement){if(s.requestFullscreen)s.requestFullscreen();}else document.exitFullscreen();}
 
 /* ---------- মোবাইল ---------- */
-function pair(){
-  var p=$('pinIn').value.replace(/\D/g,'');
+var lastPin='',manual=false,rt=null,ka=null,scS=null,scRaf=0;
+function pair(p0){
+  var p=(typeof p0==='string')?p0:$('pinIn').value.replace(/\D/g,'');
   if(p.length!==4){toast('৪-সংখ্যার PIN দিন');return;}
   if(typeof Peer==='undefined'){toast('ইন্টারনেট নেই');return;}
-  cleanup(); status('কানেক্টিং...',false);
-  peer=new Peer();
-  var to=setTimeout(function(){if(!conn||!conn.open){status('টিভি পাওয়া যায়নি, PIN চেক করুন',false);}},12000);
-  peer.on('error',function(e){status('সমস্যা: '+e.type,false);});
-  peer.on('open',function(){
-    conn=peer.connect(PFX+p,{reliable:true});
-    conn.on('open',function(){clearTimeout(to);status('✅ টিভির সাথে যুক্ত',true);$('ctl').style.display='flex';toast('কানেক্টেড');if(sel>=0)play(sel);});
-    conn.on('close',function(){status('বিচ্ছিন্ন',false);$('ctl').style.display='none';});
+  $('pinIn').value=p; lastPin=p; manual=false; keepAlive(); connectTv();
+}
+function connectTv(){
+  clearTimeout(rt); cleanup(); status('কানেক্টিং...',false);
+  var me=peer=new Peer(CFG);
+  var to=setTimeout(function(){if(peer===me&&(!conn||!conn.open)){status('কানেকশন হয়নি — আবার চেষ্টা...',false);retry();}},15000);
+  me.on('error',function(e){if(peer!==me)return;clearTimeout(to);status(e.type==='peer-unavailable'?'টিভি অনলাইনে নেই / PIN ভুল — আবার চেষ্টা...':'সমস্যা: '+e.type,false);retry();});
+  me.on('disconnected',function(){try{me.reconnect();}catch(x){}});
+  me.on('open',function(){
+    var c=conn=me.connect(PFX+lastPin,{reliable:true});
+    c.on('open',function(){clearTimeout(to);status('✅ টিভির সাথে যুক্ত',true);$('ctl').style.display='flex';toast('কানেক্টেড');if(sel>=0)play(sel);});
+    c.on('close',function(){if(peer!==me)return;status('বিচ্ছিন্ন — পুনরায় যুক্ত হচ্ছে...',false);retry();});
   });
 }
-function unpair(){cleanup();status('বিচ্ছিন্ন',false);$('ctl').style.display='none';}
+function retry(){if(manual||!lastPin)return;clearTimeout(rt);rt=setTimeout(function(){if(!manual)connectTv();},3000);}
+function unpair(){manual=true;lastPin='';clearTimeout(rt);cleanup();status('বিচ্ছিন্ন',false);$('ctl').style.display='none';}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&lastPin&&!manual&&(!conn||!conn.open))connectTv();});
+
+function drawQr(){var q=$('qr');q.innerHTML='';if(typeof QRCode!=='undefined')new QRCode(q,{text:'AIRSYNC:'+pin,width:150,height:150});}
+function scan(){
+  $('scBox').style.display='block';
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(function(st){
+    scS=st;var v=$('scV');v.srcObject=st;v.play();tick();
+  }).catch(function(){toast('ক্যামেরা পারমিশন নেই, PIN লিখুন');stopScan();});
+}
+function tick(){
+  if(!scS)return;
+  var v=$('scV'),c=$('scC');
+  if(v.readyState===4&&typeof jsQR!=='undefined'){
+    c.width=v.videoWidth;c.height=v.videoHeight;
+    var x=c.getContext('2d');x.drawImage(v,0,0);
+    var r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+    if(r&&r.data.indexOf('AIRSYNC:')===0){var p=r.data.slice(8);stopScan();pair(p);return;}
+  }
+  scRaf=requestAnimationFrame(tick);
+}
+function stopScan(){if(scS){scS.getTracks().forEach(function(t){t.stop();});scS=null;}cancelAnimationFrame(scRaf);$('scBox').style.display='none';}
+
+function keepAlive(){
+  if(!ka){
+    var n=8000,b=new Uint8Array(44+n),d=new DataView(b.buffer),i;
+    function w(o,t){for(var k=0;k<t.length;k++)b[o+k]=t.charCodeAt(k);}
+    w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);
+    for(i=0;i<n;i++)b[44+i]=128;
+    ka=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));ka.loop=true;
+  }
+  ka.play().catch(function(){});
+  if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:'AirSync TV',artist:'টিভির সাথে যুক্ত'});}catch(e){}}
+}
 function send(d){if(conn&&conn.open)conn.send(d);else toast('আগে টিভির সাথে কানেক্ট করুন');}
 
 function load(e){
@@ -185,7 +230,7 @@ function render(){
   });
 }
 function play(i){
-  var it=lib[i]; if(!it)return; sel=i; render();
+  var it=lib[i]; if(!it)return; sel=i; render(); keepAlive();
   if(!conn||!conn.open){toast('আগে টিভির সাথে কানেক্ট করুন');return;}
   var pv=$('pv');
   if(it.kind==='image'){
