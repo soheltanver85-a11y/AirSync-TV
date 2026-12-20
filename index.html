@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#050811" />
-  <title>CastPro TV v4 Ultra — Smart Cast & Remote</title>
+  <title>AirSync TV — Smart Cast & Remote</title>
   <style>
     :root {
       --bg: #050811;
@@ -166,9 +166,9 @@
   <div class="wrap">
     <header class="topbar">
       <div class="brand">
-        <div class="logo">C4</div>
+        <div class="logo">A</div>
         <div>
-          <h1>CastPro TV v4 Ultra</h1>
+          <h1>AirSync TV</h1>
           <small>SD Media Sync • Remote Browser • Background Keep-Alive</small>
         </div>
       </div>
@@ -298,10 +298,10 @@
   <div id="toast"></div>
 
   <script>
-    const bus = new BroadcastChannel('castpro_v4_ultra_bus');
+    const bus = new BroadcastChannel('airsync_tv_bus');
     let ws = null;
     let mode = 'tv';
-    let pin = localStorage.getItem('castpro_v4_pin') || '';
+    let pin = localStorage.getItem('airsync_tv_pin') || '';
     let filterType = 'all';
     let library = [];
     let selectedIdx = 0;
@@ -349,7 +349,7 @@
     function connectWS() {
       const url = document.getElementById('wsUrlInput').value.trim();
       if (!url) return toast('WebSocket URL দিন');
-      localStorage.setItem('castpro_v4_ws', url);
+      localStorage.setItem('airsync_tv_ws', url);
       if (ws) ws.close();
       setWsStatus('warn', 'সংযোগ হচ্ছে...');
       ws = new WebSocket(url);
@@ -363,7 +363,7 @@
 
     function setMode(next) {
       mode = next === 'mobile' ? 'mobile' : 'tv';
-      localStorage.setItem('castpro_v4_mode', mode);
+      localStorage.setItem('airsync_tv_mode', mode);
       location.hash = mode;
       document.getElementById('modeSwitch').dataset.mode = mode;
       document.getElementById('tabTv').classList.toggle('active', mode === 'tv');
@@ -375,7 +375,7 @@
 
     function genPin() {
       pin = String(Math.floor(100000 + Math.random() * 900000));
-      localStorage.setItem('castpro_v4_pin', pin);
+      localStorage.setItem('airsync_tv_pin', pin);
       document.getElementById('tvPin').textContent = pin;
       renderQR(`${location.origin}${location.pathname}#mobile?pin=${pin}`);
       logTv(`নতুন PIN তৈরি হয়েছে: ${pin}`);
@@ -601,10 +601,10 @@
     });
 
     /* Init */
-    const savedWs = localStorage.getItem('castpro_v4_ws');
+    const savedWs = localStorage.getItem('airsync_tv_ws');
     if (savedWs) document.getElementById('wsUrlInput').value = savedWs;
     const hashParts = location.hash.replace('#', '').split('?');
-    const initMode = hashParts[0] || localStorage.getItem('castpro_v4_mode') || 'tv';
+    const initMode = hashParts[0] || localStorage.getItem('airsync_tv_mode') || 'tv';
     const qPin = new URLSearchParams(hashParts[1] || '').get('pin');
     if (qPin) document.getElementById('pinInput').value = qPin;
     setMode(initMode);
